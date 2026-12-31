@@ -219,7 +219,7 @@ class PhotoLabRenderer(
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
         // GLUtils safely uploads software ARGB_8888 as an 8-bit RGBA texture.
-        GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bitmap, 0)
+        GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA16F, bitmap, 0)
         rebuildAspectFitQuad()
     }
 
@@ -325,7 +325,7 @@ class PhotoLabRenderer(
                 else if (uRotation > 135.0 && uRotation < 225.0) sampleUv = -sampleUv;
                 else if (uRotation > 225.0 && uRotation < 315.0) sampleUv = vec2(-sampleUv.y, sampleUv.x);
                 vec4 src = texture(uTexture, sampleUv + 0.5);
-                vec3 c = src.rgb;
+                vec3 c = pow(max(src.rgb, vec3(0.0)), vec3(2.2));
                 c *= exp2(uExposure);
                 float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
                 c = mix(vec3(l), c, uSaturation);
@@ -388,7 +388,7 @@ class PhotoLabRenderer(
                     hsv.z = clamp(hsv.z + uHslChannels[i].z * channelMask, 0.0, 1.0);
                 }
                 c = hsv2rgb(hsv);
-                fragColor = vec4(clamp(c, 0.0, 1.0), src.a);
+                fragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), src.a);
             }
         """
     }
