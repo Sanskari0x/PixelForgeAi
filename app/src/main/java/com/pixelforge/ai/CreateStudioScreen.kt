@@ -84,6 +84,8 @@ private data class StudioLayer(
 fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initialImageUri: Uri? = null, onInitialImageConsumed: () -> Unit = {}) {
     val context = LocalContext.current
     val fontDownloadScope = rememberCoroutineScope()
+    val subjectMasker = remember { SubjectMasker() }
+    DisposableEffect(subjectMasker) { onDispose { subjectMasker.close() } }
     var fontDownloadStatus by remember { mutableStateOf("") }
     val prefs = remember { context.getSharedPreferences("pixel_forge_studio", 0) }
     val restored = remember {
@@ -656,6 +658,27 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                     TextButton(onClick = {
                         activeTool = action
                         when (action) {
+                            "AI Cutout" -> {
+                                val sourceUri = active.uri
+                                if (sourceUri != null) fontDownloadScope.launch {
+                                    fontDownloadStatus = "Creating AI cutout…"
+                                    val cutout = runCatching {
+                                        val source = withContext(Dispatchers.IO) {
+                                            context.contentResolver.openInputStream(sourceUri)?.use { BitmapFactory.decodeStream(it) }
+                                        } ?: error("Unable to open image")
+                                        subjectMasker.foregroundBitmap(source)
+                                    }.getOrNull()
+                                    if (cutout != null) {
+                                        val saved = withContext(Dispatchers.IO) {
+                                            val file = java.io.File(context.cacheDir, "pixelforge_cutout_${active.id}.png")
+                                            file.outputStream().use { out -> cutout.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out) }
+                                            Uri.fromFile(file)
+                                        }
+                                        updateLayer(active.id) { it.copy(uri = saved) }
+                                        fontDownloadStatus = "AI cutout ready"
+                                    } else fontDownloadStatus = "AI cutout failed. Check model availability and try again."
+                                }
+                            }
                             "Edit Text", "Font", "Curve", "Spacing", "Shadow", "Align" -> tab = "Text"
                             "Color", "Fill Color", "Gradient", "Border", "Radius", "Opacity" -> { tab = "Style"; gradientTarget = "Layer" }
                             "Adjust", "AI Cutout", "Masking", "Filters", "Crop" -> tab = "Grade"
