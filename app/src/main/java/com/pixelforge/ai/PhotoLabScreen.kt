@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -150,7 +151,7 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
                     contentDescription = "Photo preview",
                     contentScale = ContentScale.Fit,
                     colorFilter = ColorFilter.colorMatrix(ColorMatrix(previewMatrix)),
-                    modifier = Modifier.fillMaxSize().padding(10.dp)
+                    modifier = Modifier.fillMaxSize().padding(10.dp).graphicsLayer { rotationZ = rotation.toFloat(); scaleX = if (flipped) -1f else 1f }
                 )
             }
         }
@@ -159,10 +160,10 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
             Modifier.fillMaxWidth().padding(vertical = 9.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            LabAction("Rotate", Icons.Default.RotateRight, source != null) { rotation = (rotation + 90) % 360 }
-            LabAction("Flip", Icons.Default.Flip, source != null) { flipped = !flipped }
-            LabAction(if (squareCrop) "Free crop" else "Square", Icons.Default.Crop, source != null) { squareCrop = !squareCrop }
-            LabAction("Export", Icons.Default.Download, source != null && !saving) {
+            LabAction("Rotate", Icons.Default.RotateRight, source != null, Modifier.weight(1f)) { rotation = (rotation + 90) % 360 }
+            LabAction("Flip", Icons.Default.Flip, source != null, Modifier.weight(1f)) { flipped = !flipped }
+            LabAction(if (squareCrop) "Free crop" else "Square", Icons.Default.Crop, source != null, Modifier.weight(1f)) { squareCrop = !squareCrop }
+            LabAction("Export", Icons.Default.Download, source != null && !saving, Modifier.weight(1f)) {
                 val input = source
                 if (input != null) {
                     saving = true
@@ -191,8 +192,8 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun LabAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean, action: () -> Unit) {
-    OutlinedButton(onClick = action, enabled = enabled, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)) {
+private fun LabAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean, modifier: Modifier = Modifier, action: () -> Unit) {
+    OutlinedButton(onClick = action, enabled = enabled, modifier = modifier, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, null, modifier = Modifier.size(19.dp))
             Text(label, fontSize = 10.sp, maxLines = 1)
