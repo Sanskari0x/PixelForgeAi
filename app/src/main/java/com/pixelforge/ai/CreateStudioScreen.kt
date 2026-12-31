@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -144,6 +145,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             ) {
                 val canvasWidth = maxWidth
                 val canvasHeight = maxHeight
+                val density = LocalDensity.current.density
                 layers.filter { it.kind != "Image" || it.uri != null }.forEach { layer ->
                     key(layer.id) {
                         Box(
@@ -157,8 +159,8 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                                             change.consume()
                                             updateLayer(layer.id) { old ->
                                                 old.copy(
-                                                    x = (old.x + drag.x / size.width).coerceIn(-0.48f, 0.48f),
-                                                    y = (old.y + drag.y / size.height).coerceIn(-0.48f, 0.48f)
+                                                    x = (old.x + drag.x / density / canvasWidth.value).coerceIn(-0.48f, 0.48f),
+                                                    y = (old.y + drag.y / density / canvasHeight.value).coerceIn(-0.48f, 0.48f)
                                                 )
                                             }
                                         }
