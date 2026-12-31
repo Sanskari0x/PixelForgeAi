@@ -43,7 +43,10 @@ object FontRepository {
         CatalogFont("rubik", "Rubik", "rubik/Rubik[wght].ttf"),
         CatalogFont("work", "Work Sans", "worksans/WorkSans[wght].ttf"),
         CatalogFont("dmserif", "DM Serif Display", "dmserifdisplay/DMSerifDisplay-Regular.ttf"),
-        CatalogFont("greatvibes", "Great Vibes", "greatvibes/GreatVibes-Regular.ttf")
+        CatalogFont("greatvibes", "Great Vibes", "greatvibes/GreatVibes-Regular.ttf"),
+        CatalogFont("spacemono", "Space Mono", "spacemono/SpaceMono-Regular.ttf"),
+        CatalogFont("urbanist", "Urbanist", "urbanist/Urbanist[wght].ttf"),
+        CatalogFont("archivoblack", "Archivo Black", "archivoblack/ArchivoBlack-Regular.ttf")
     )
 
     fun installedFonts(context: Context): List<File> =
