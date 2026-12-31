@@ -424,18 +424,35 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                         }
                     }
                     ColorWheel(brightness = brightness) { color ->
-                        pickedColor = color
-                        hexDraft = "#%06X".format(0xFFFFFF and color.toArgb())
+                        val chosen = color.copy(alpha = opacity)
+                        pickedColor = chosen
+                        hexDraft = "#%06X".format(0xFFFFFF and chosen.toArgb())
                         if (gradientTarget == "Background") {
-                            if (gradientStop == "Start") gradientStart = color else gradientEnd = color
-                            if (!gradient) background = color
+                            if (gradientStop == "Start") gradientStart = chosen else gradientEnd = chosen
+                            if (!gradient) background = chosen
                         } else if (active != null && active.kind == "Text" && active.textGradient) {
-                            if (gradientStop == "Start") gradientStart = color else gradientEnd = color
-                        } else if (active != null) updateLayer(active.id) { it.copy(color = color) }
-                        else background = color
+                            if (gradientStop == "Start") gradientStart = chosen else gradientEnd = chosen
+                        } else if (active != null) updateLayer(active.id) { it.copy(color = chosen) }
+                        else background = chosen
                     }
                     Text("Brightness", color = Color.White, fontSize = 12.sp)
                     Slider(value = brightness, onValueChange = { brightness = it }, valueRange = 0.15f..1f)
+                    Text("Opacity", color = Color.White, fontSize = 12.sp)
+                    Slider(value = opacity, onValueChange = { opacity = it }, valueRange = 0.05f..1f)
+                    if (smartPalette.isNotEmpty()) {
+                        Text("SMART PALETTE · FROM SELECTED IMAGE", color = Color.Gray, fontSize = 10.sp, letterSpacing = .7.sp)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            smartPalette.forEach { swatch ->
+                                Box(Modifier.size(32.dp).clip(CircleShape).background(swatch).border(1.dp, Color.White.copy(alpha = .35f), CircleShape).clickable {
+                                    pickedColor = swatch.copy(alpha = opacity)
+                                    hexDraft = "#%06X".format(0xFFFFFF and swatch.toArgb())
+                                    if (gradientTarget == "Background") { if (gradientStop == "Start") gradientStart = pickedColor else gradientEnd = pickedColor }
+                                    else if (active != null && active.kind == "Text" && active.textGradient) { if (gradientStop == "Start") gradientStart = pickedColor else gradientEnd = pickedColor }
+                                    else if (active != null) updateLayer(active.id) { it.copy(color = pickedColor) } else background = pickedColor
+                                })
+                            }
+                        }
+                    } else Text("Select an image layer to extract its smart palette.", color = Color.Gray, fontSize = 10.sp)
                     OutlinedTextField(value = hexDraft, onValueChange = { value ->
                         hexDraft = value
                         val raw = value.removePrefix("#")
