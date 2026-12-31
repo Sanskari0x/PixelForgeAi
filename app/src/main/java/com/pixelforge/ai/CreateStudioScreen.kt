@@ -7,7 +7,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -19,68 +20,341 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.roundToInt
 
-private data class StudioLayer(val id:Int,val kind:String,val text:String="",val shape:String="Rectangle",val color:Color=Color(0xFFB7A2FF),val uri:Uri?=null,val x:Float=0f,val y:Float=0f,val scale:Float=1f,val rotation:Float=0f,val size:Float=28f,val weight:Int=700,val letter:Float=0f,val line:Float=1.15f,val align:String="Center")
+private val StudioInk = Color(0xFF101114)
+private val StudioPanel = Color(0xFF1A1C21)
+private val StudioAccent = Color(0xFFB7A2FF)
+
+private data class StudioLayer(
+    val id: Int,
+    val kind: String,
+    val text: String = "",
+    val shape: String = "Rectangle",
+    val color: Color = Color(0xFFB7A2FF),
+    val uri: Uri? = null,
+    val x: Float = 0f,
+    val y: Float = 0f,
+    val scale: Float = 1f,
+    val rotation: Float = 0f,
+    val size: Float = 30f,
+    val weight: Int = 700,
+    val font: String = "Sans Serif",
+    val letter: Float = 0f,
+    val line: Float = 1.15f,
+    val align: String = "Center"
+)
 
 @Composable
-fun CreateStudioScreen(modifier:Modifier=Modifier,onBack:()->Unit) {
- val context= LocalContext.current
- val layers= remember { mutableStateListOf<StudioLayer>() }
- var id by remember { mutableIntStateOf(1) }; var selected by remember { mutableIntStateOf(-1) }
- var tab by remember { mutableStateOf("Add") }; var bg by remember { mutableStateOf(Color(0xFF20232B)) }
- var gradient by remember { mutableStateOf(false) }; var draft by remember { mutableStateOf("Your headline") }; var dialog by remember { mutableStateOf(false) }
- val active=layers.find{it.id==selected}
- val picker= rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){ uri->if(uri!=null){layers.add(StudioLayer(id,"Image",uri=uri));selected=id;id++} }
- fun shape(s:String){layers.add(StudioLayer(id,"Shape",shape=s));selected=id;id++}
- Column(modifier.fillMaxSize().background(Color(0xFF101114))) {
-  Row(Modifier.fillMaxWidth().background(Color(0xFF1A1C21)).padding(8.dp),verticalAlignment=Alignment.CenterVertically){
-   IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,"Back")}
-   Column(Modifier.weight(1f)){Text("CREATE STUDIO",color=Color.Gray,fontSize=10.sp,letterSpacing=2.sp);Text("Untitled design",color=Color.White,fontWeight=FontWeight.Bold)}
-   IconButton(onClick={layers.clear();selected=-1}){Icon(Icons.Default.DeleteSweep,"Clear")}
-  }
-  Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF08090B)).padding(14.dp),contentAlignment=Alignment.Center){
-   BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(4f/5f).clip(RoundedCornerShape(5.dp)).background(if(gradient) Brush.linearGradient(listOf(bg,Color(0xFF6654A5),Color(0xFF151B2B))) else Brush.linearGradient(listOf(bg,bg)))){
-    val w=maxWidth; val h=maxHeight
-    layers.forEach { layer -> key(layer.id) {
-     Box(Modifier.offset(x=w*(.5f+layer.x)-80.dp,y=h*(.5f+layer.y)-35.dp).graphicsLayer{rotationZ=layer.rotation;scaleX=layer.scale;scaleY=layer.scale}
-      .pointerInput(layer.id){detectDragGestures{c,d->c.consume();val i=layers.indexOfFirst{it.id==layer.id};if(i>=0)layers[i]=layers[i].copy(x=layer.x+d.x/size.width,y=layer.y+d.y/size.height)}}
-      .clickable{selected=layer.id}.border(if(selected==layer.id)1.dp else 0.dp,Color(0xFFB7A2FF)).padding(5.dp)){
-      when(layer.kind){
-       "Text"->Text(layer.text,color=layer.color,fontSize=layer.size.sp,fontWeight=FontWeight(layer.weight),letterSpacing=layer.letter.sp,lineHeight=(layer.size*layer.line).sp,textAlign=when(layer.align){"Left"->TextAlign.Start;"Right"->TextAlign.End;else->TextAlign.Center})
-       "Shape"->Box(Modifier.size(90.dp).clip(when(layer.shape){"Circle"->CircleShape;"Pill"->RoundedCornerShape(50);"Triangle"->CutCornerShape(45.dp);"Diamond"->CutCornerShape(18.dp);"Star"->RoundedCornerShape(10.dp);else->RoundedCornerShape(7.dp)}).background(layer.color))
-       "Image"->StudioImage(layer.uri)
-      }
-     }
-    }}
-    if(layers.isEmpty())Text("Tap Add to start designing",color=Color.White.copy(alpha=.7f))
-   }
-  }
-  Row(Modifier.fillMaxWidth().background(Color(0xFF1A1C21)).horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.SpaceEvenly){listOf("Add","Typography","Transform","Style","Layers").forEach{TextButton(onClick={tab=it}){Text(it,color=if(tab==it)Color(0xFFB7A2FF) else Color.LightGray,fontSize=11.sp)}}}
-  Column(Modifier.fillMaxWidth().heightIn(min=190.dp,max=280.dp).background(Color(0xFF1A1C21)).verticalScroll(rememberScrollState()).padding(12.dp)){
-   when(tab){
-    "Add"->{Row{Button(onClick={draft="Your headline";dialog=true},modifier=Modifier.weight(1f)){Icon(Icons.Default.TextFields,null);Text("Text")};Spacer(Modifier.width(8.dp));OutlinedButton(onClick={picker.launch("image/*")},modifier=Modifier.weight(1f)){Icon(Icons.Default.Image,null);Text("Image")}}
-     Text("SHAPES",color=Color.Gray,fontSize=10.sp);Row(Modifier.horizontalScroll(rememberScrollState())){listOf("Rectangle","Circle","Pill","Triangle","Diamond","Star").forEach{OutlinedButton(onClick={shape(it)},modifier=Modifier.padding(end=4.dp)){Text(it,fontSize=10.sp)}}}}
-    "Typography"->{if(active?.kind=="Text"){
-     OutlinedTextField(active.text,{v->edit(layers,selected){it.copy(text=v)}},label={Text("Text content")},modifier=Modifier.fillMaxWidth())
-     EditSlider("Font size",active.size,10f..90f){v->edit(layers,selected){it.copy(size=v)}}
-     EditSlider("Weight",active.weight.toFloat(),100f..900f){v->edit(layers,selected){it.copy(weight=(v/100).toInt()*100)}}
-     EditSlider("Letter spacing",active.letter,-2f..12f){v->edit(layers,selected){it.copy(letter=v)}}
-     EditSlider("Line spacing",active.line,.8f..2.2f){v->edit(layers,selected){it.copy(line=v)}}
-     Row{listOf("Left","Center","Right").forEach{a->TextButton(onClick={edit(layers,selected){it.copy(align=a)}}){Text(a)}}}
-    }else Text("Select a text layer to edit typography.",color=Color.LightGray)}
-    "Transform"->{if(active!=null){EditSlider("Scale",active.scale,.3f..3f){v->edit(layers,selected){it.copy(scale=v)}};EditSlider("Rotation",active.rotation,-180f..180f){v->edit(layers,selected){it.copy(rotation=v)}};Text("Drag a layer on the canvas to reposition it.",color=Color.Gray,fontSize=12.sp);TextButton(onClick={edit(layers,selected){it.copy(x=0f,y=0f,scale=1f,rotation=0f)}}){Text("Reset transform")}}else Text("Select a layer first.",color=Color.LightGray)}
-    "Style"->{Row(verticalAlignment=Alignment.CenterVertically){Text("Gradient background",color=Color.White,modifier=Modifier.weight(1f));Switch(gradient,{gradient=it})};Text("Color selected layer or background",color=Color.Gray,fontSize=11.sp);Row(Modifier.horizontalScroll(rememberScrollState())){listOf(Color.White,Color.Black,Color(0xFFB7A2FF),Color(0xFFFF8B8B),Color(0xFF80CFA9),Color(0xFF80B9FF),Color(0xFFFFD166)).forEach{c->Box(Modifier.padding(5.dp).size(32.dp).clip(CircleShape).background(c).clickable{if(active!=null)edit(layers,selected){it.copy(color=c)}else bg=c})}}}
-    else->layers.forEach{layer->Row(Modifier.fillMaxWidth().clickable{selected=layer.id}.padding(5.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Layers,null,tint=Color(0xFFB7A2FF));Text(layer.kind+" "+layer.id,color=Color.White,modifier=Modifier.weight(1f));IconButton(onClick={layers.removeAll{it.id==layer.id};if(selected==layer.id)selected=-1}){Icon(Icons.Default.Delete,null)}}}
-   }
-  }
- }
- if(dialog)AlertDialog(onDismissRequest={dialog=false},title={Text("Add text")},text={OutlinedTextField(draft,{draft=it},label={Text("Text")})},confirmButton={TextButton(onClick={if(draft.isNotBlank()){layers.add(StudioLayer(id,"Text",text=draft));selected=id;id++};dialog=false}){Text("Add")}})
+fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("pixel_forge_studio", 0) }
+    val restored = remember {
+        runCatching {
+            val raw = prefs.getString("draft", null) ?: return@runCatching emptyList()
+            val array = JSONArray(raw)
+            (0 until array.length()).map { i ->
+                val o = array.getJSONObject(i)
+                StudioLayer(
+                    id = o.optInt("id"), kind = o.optString("kind"),
+                    text = o.optString("text"), shape = o.optString("shape", "Rectangle"),
+                    color = Color(o.optLong("color", 0xFFB7A2FF).toULong()),
+                    uri = o.optString("uri").takeIf { it.isNotBlank() }?.let(Uri::parse),
+                    x = o.optDouble("x").toFloat(), y = o.optDouble("y").toFloat(),
+                    scale = o.optDouble("scale", 1.0).toFloat(),
+                    rotation = o.optDouble("rotation").toFloat(),
+                    size = o.optDouble("size", 30.0).toFloat(),
+                    weight = o.optInt("weight", 700), font = o.optString("font", "Sans Serif"),
+                    letter = o.optDouble("letter").toFloat(), line = o.optDouble("line", 1.15).toFloat(),
+                    align = o.optString("align", "Center")
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+    val layers = remember { mutableStateListOf<StudioLayer>().apply { addAll(restored) } }
+    var nextId by remember { mutableIntStateOf((restored.maxOfOrNull { it.id } ?: 0) + 1) }
+    var selectedId by remember { mutableIntStateOf(-1) }
+    var tab by remember { mutableStateOf("Add") }
+    var background by remember { mutableStateOf(Color(prefs.getLong("background", 0xFF20232B).toULong())) }
+    var gradient by remember { mutableStateOf(prefs.getBoolean("gradient", false)) }
+    var textDraft by remember { mutableStateOf("Your headline") }
+    var showTextDialog by remember { mutableStateOf(false) }
+    val active = layers.firstOrNull { it.id == selectedId }
+
+    fun addLayer(layer: StudioLayer) {
+        layers.add(layer)
+        selectedId = layer.id
+        nextId = maxOf(nextId, layer.id + 1)
+    }
+    fun updateLayer(id: Int, transform: (StudioLayer) -> StudioLayer) {
+        val index = layers.indexOfFirst { it.id == id }
+        if (index >= 0) layers[index] = transform(layers[index])
+    }
+
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            addLayer(StudioLayer(nextId, "Image", uri = uri))
+        }
+    }
+
+    // Keep the current design in a small local draft cache. It is restored when the editor is reopened.
+    LaunchedEffect(layers.toList(), background, gradient) {
+        val array = JSONArray()
+        layers.forEach { layer ->
+            array.put(JSONObject().apply {
+                put("id", layer.id); put("kind", layer.kind); put("text", layer.text)
+                put("shape", layer.shape); put("color", layer.color.value.toLong())
+                put("uri", layer.uri?.toString() ?: "")
+                put("x", layer.x.toDouble()); put("y", layer.y.toDouble())
+                put("scale", layer.scale.toDouble()); put("rotation", layer.rotation.toDouble())
+                put("size", layer.size.toDouble()); put("weight", layer.weight); put("font", layer.font)
+                put("letter", layer.letter.toDouble()); put("line", layer.line.toDouble()); put("align", layer.align)
+            })
+        }
+        prefs.edit().putString("draft", array.toString())
+            .putLong("background", background.value.toLong()).putBoolean("gradient", gradient).apply()
+    }
+
+    Column(modifier.fillMaxSize().background(StudioInk)) {
+        Row(
+            Modifier.fillMaxWidth().background(StudioPanel).padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") }
+            Column(Modifier.weight(1f)) {
+                Text("CREATE STUDIO", color = Color.Gray, fontSize = 10.sp, letterSpacing = 2.sp)
+                Text("Design workspace", color = Color.White, fontWeight = FontWeight.Bold)
+            }
+            IconButton(onClick = { layers.clear(); selectedId = -1 }) { Icon(Icons.Default.DeleteSweep, "Clear design", tint = Color.White) }
+        }
+
+        Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF08090B)).padding(12.dp), contentAlignment = Alignment.Center) {
+            BoxWithConstraints(
+                Modifier.fillMaxWidth().aspectRatio(4f / 5f).clip(RoundedCornerShape(8.dp))
+                    .background(if (gradient) Brush.linearGradient(listOf(background, Color(0xFF6654A5), Color(0xFF151B2B))) else Brush.linearGradient(listOf(background, background)))
+            ) {
+                val canvasWidth = maxWidth
+                val canvasHeight = maxHeight
+                layers.filter { it.kind != "Image" || it.uri != null }.forEach { layer ->
+                    key(layer.id) {
+                        Box(
+                            Modifier.align(Alignment.Center)
+                                .offset(x = canvasWidth * layer.x, y = canvasHeight * layer.y)
+                                .graphicsLayer { rotationZ = layer.rotation; scaleX = layer.scale; scaleY = layer.scale }
+                                .pointerInput(layer.id, canvasWidth, canvasHeight) {
+                                    detectDragGestures(
+                                        onDragStart = { selectedId = layer.id },
+                                        onDrag = { change, drag ->
+                                            change.consume()
+                                            updateLayer(layer.id) { old ->
+                                                old.copy(
+                                                    x = (old.x + drag.x / size.width).coerceIn(-0.48f, 0.48f),
+                                                    y = (old.y + drag.y / size.height).coerceIn(-0.48f, 0.48f)
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
+                                .clickable { selectedId = layer.id }
+                                .then(if (selectedId == layer.id) Modifier.border(1.dp, StudioAccent, RoundedCornerShape(4.dp)) else Modifier)
+                                .padding(5.dp)
+                        ) {
+                            when (layer.kind) {
+                                "Text" -> Text(
+                                    layer.text, color = layer.color, fontSize = layer.size.sp,
+                                    fontWeight = FontWeight(layer.weight),
+                                    fontFamily = when (layer.font) {
+                                        "Serif" -> FontFamily.Serif
+                                        "Monospace" -> FontFamily.Monospace
+                                        "Cursive" -> FontFamily.Cursive
+                                        else -> FontFamily.SansSerif
+                                    },
+                                    letterSpacing = layer.letter.sp,
+                                    lineHeight = (layer.size * layer.line).sp,
+                                    textAlign = when (layer.align) { "Left" -> TextAlign.Start; "Right" -> TextAlign.End; else -> TextAlign.Center }
+                                )
+                                "Shape" -> Box(
+                                    Modifier.size(88.dp).clip(
+                                        when (layer.shape) {
+                                            "Circle" -> CircleShape
+                                            "Pill" -> RoundedCornerShape(50)
+                                            "Diamond" -> RoundedCornerShape(12.dp)
+                                            else -> RoundedCornerShape(8.dp)
+                                        }
+                                    ).background(layer.color)
+                                )
+                                "Image" -> StudioImage(layer.uri)
+                            }
+                        }
+                    }
+                }
+                if (layers.isEmpty()) Text("Choose a tool below to start", color = Color.White.copy(alpha = .7f), modifier = Modifier.align(Alignment.Center))
+            }
+        }
+
+        // Tool categories stay visible; each category opens one focused, labelled panel.
+        Row(
+            Modifier.fillMaxWidth().background(StudioPanel).horizontalScroll(rememberScrollState()).padding(vertical = 3.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            listOf("Add", "Text", "Arrange", "Style", "Layers").forEach { name ->
+                val icon = when (name) {
+                    "Add" -> Icons.Default.AddCircleOutline
+                    "Text" -> Icons.Default.TextFields
+                    "Arrange" -> Icons.Default.OpenWith
+                    "Style" -> Icons.Default.Palette
+                    else -> Icons.Default.Layers
+                }
+                Column(
+                    Modifier.width(66.dp).clickable { tab = name }.padding(5.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(icon, null, tint = if (tab == name) StudioAccent else Color.LightGray)
+                    Text(name, color = if (tab == name) StudioAccent else Color.LightGray, fontSize = 10.sp)
+                }
+            }
+        }
+
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = 190.dp, max = 300.dp)
+                .background(StudioPanel).verticalScroll(rememberScrollState()).padding(12.dp)
+        ) {
+            when (tab) {
+                "Add" -> {
+                    Text("ADD TO CANVAS", color = Color.Gray, fontSize = 10.sp, letterSpacing = 1.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(onClick = { textDraft = "Your headline"; showTextDialog = true }, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.Add, null); Spacer(Modifier.width(4.dp)); Text("Text")
+                        }
+                        OutlinedButton(onClick = { imagePicker.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.AddPhotoAlternate, null); Spacer(Modifier.width(4.dp)); Text("Image")
+                        }
+                    }
+                    Text("SHAPES", color = Color.Gray, fontSize = 10.sp)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Rectangle", "Circle", "Pill", "Diamond").forEach { shape ->
+                            OutlinedButton(onClick = { addLayer(StudioLayer(nextId, "Shape", shape = shape)) }) { Text(shape) }
+                        }
+                    }
+                }
+                "Text" -> {
+                    if (active?.kind == "Text") {
+                        OutlinedTextField(active.text, { value -> updateLayer(active.id) { it.copy(text = value) } }, label = { Text("Text content") }, modifier = Modifier.fillMaxWidth())
+                        Text("FONT FAMILY", color = Color.Gray, fontSize = 10.sp)
+                        var fontExpanded by remember { mutableStateOf(false) }
+                        ExposedDropdownMenuBox(expanded = fontExpanded, onExpandedChange = { fontExpanded = !fontExpanded }) {
+                            OutlinedTextField(active.font, {}, readOnly = true, label = { Text("Choose font") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(fontExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                            ExposedDropdownMenu(expanded = fontExpanded, onDismissRequest = { fontExpanded = false }) {
+                                listOf("Sans Serif", "Serif", "Monospace", "Cursive").forEach { font ->
+                                    DropdownMenuItem(text = { Text(font) }, onClick = { updateLayer(active.id) { it.copy(font = font) }; fontExpanded = false })
+                                }
+                            }
+                        }
+                        Text("FONT WEIGHT", color = Color.Gray, fontSize = 10.sp)
+                        var weightExpanded by remember { mutableStateOf(false) }
+                        ExposedDropdownMenuBox(expanded = weightExpanded, onExpandedChange = { weightExpanded = !weightExpanded }) {
+                            OutlinedTextField(active.weight.toString(), {}, readOnly = true, label = { Text("Choose weight") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(weightExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                            ExposedDropdownMenu(expanded = weightExpanded, onDismissRequest = { weightExpanded = false }) {
+                                listOf(400, 500, 600, 700, 800, 900).forEach { weight ->
+                                    DropdownMenuItem(text = { Text(if (weight == 400) "Regular" else if (weight == 700) "Bold" else weight.toString()) }, onClick = { updateLayer(active.id) { it.copy(weight = weight) }; weightExpanded = false })
+                                }
+                            }
+                        }
+                        EditSlider("Font size", active.size, 10f..90f) { v -> updateLayer(active.id) { it.copy(size = v) } }
+                        EditSlider("Letter spacing", active.letter, -2f..12f) { v -> updateLayer(active.id) { it.copy(letter = v) } }
+                        Row { listOf("Left", "Center", "Right").forEach { alignment -> TextButton(onClick = { updateLayer(active.id) { it.copy(align = alignment) } }) { Text(alignment) } } }
+                    } else Text("Tap a text item on the canvas or in Layers to edit its font and content.", color = Color.LightGray)
+                }
+                "Arrange" -> {
+                    if (active != null) {
+                        Text("POSITION", color = Color.Gray, fontSize = 10.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { updateLayer(active.id) { it.copy(x = 0f, y = 0f) } }) { Text("Center") }
+                            OutlinedButton(onClick = { updateLayer(active.id) { it.copy(x = 0f, y = 0f, scale = 1f, rotation = 0f) } }) { Text("Reset") }
+                        }
+                        Text("Drag the selected item directly on the canvas to place it.", color = Color.LightGray, fontSize = 12.sp)
+                        EditSlider("Scale", active.scale, .25f..3f) { v -> updateLayer(active.id) { it.copy(scale = v) } }
+                        EditSlider("Rotation", active.rotation, -180f..180f) { v -> updateLayer(active.id) { it.copy(rotation = v) } }
+                    } else Text("Select an item first.", color = Color.LightGray)
+                }
+                "Style" -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Gradient background", color = Color.White, modifier = Modifier.weight(1f))
+                        Switch(gradient, { gradient = it })
+                    }
+                    Text("Choose a colour for the selected item, or the background.", color = Color.Gray, fontSize = 12.sp)
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        listOf(Color.White, Color.Black, StudioAccent, Color(0xFFFF8B8B), Color(0xFF80CFA9), Color(0xFF80B9FF), Color(0xFFFFD166)).forEach { color ->
+                            Box(Modifier.padding(5.dp).size(34.dp).clip(CircleShape).background(color).clickable {
+                                if (active != null) updateLayer(active.id) { it.copy(color = color) } else background = color
+                            })
+                        }
+                    }
+                }
+                else -> {
+                    if (layers.isEmpty()) Text("No layers yet. Add text, an image or a shape.", color = Color.LightGray)
+                    layers.forEach { layer ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                                .background(if (selectedId == layer.id) Color(0xFF30313A) else Color(0xFF22242A), RoundedCornerShape(8.dp))
+                                .clickable { selectedId = layer.id }.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(when (layer.kind) { "Text" -> Icons.Default.TextFields; "Image" -> Icons.Default.Image; else -> Icons.Default.Category }, null, tint = StudioAccent)
+                            Text(if (layer.kind == "Text") layer.text.take(18) else "${layer.kind} ${layer.id}", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                            IconButton(onClick = { layers.removeAll { it.id == layer.id }; if (selectedId == layer.id) selectedId = -1 }) { Icon(Icons.Default.Delete, "Delete layer") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showTextDialog) {
+        AlertDialog(
+            onDismissRequest = { showTextDialog = false },
+            title = { Text("Add text layer") },
+            text = { OutlinedTextField(textDraft, { textDraft = it }, label = { Text("Your text") }) },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (textDraft.isNotBlank()) addLayer(StudioLayer(nextId, "Text", text = textDraft))
+                    showTextDialog = false
+                    tab = "Text"
+                }) { Text("Add to canvas") }
+            },
+            dismissButton = { TextButton(onClick = { showTextDialog = false }) { Text("Cancel") } }
+        )
+    }
 }
-private fun edit(ls:MutableList<StudioLayer>,id:Int,f:(StudioLayer)->StudioLayer){val i=ls.indexOfFirst{it.id==id};if(i>=0)ls[i]=f(ls[i])}
-@Composable private fun EditSlider(label:String,v:Float,range:ClosedFloatingPointRange<Float>,on:(Float)->Unit){Column{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(label,color=Color.White,fontSize=12.sp);Text(String.format("%.1f",v),color=Color.Gray,fontSize=11.sp)};Slider(v,on,valueRange=range)}}
-@Composable private fun StudioImage(uri:Uri?){val ctx=LocalContext.current;var bmp by remember(uri){mutableStateOf<android.graphics.Bitmap?>(null)};LaunchedEffect(uri){if(uri!=null)bmp=withContext(Dispatchers.IO){ctx.contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it)}}};if(bmp!=null)Image(bmp!!.asImageBitmap(),null,Modifier.width(170.dp).heightIn(max=180.dp),contentScale=ContentScale.Fit)}
+
+@Composable
+private fun EditSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onValue: (Float) -> Unit) {
+    Column {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, color = Color.White, fontSize = 12.sp)
+            Text(String.format("%.1f", value), color = Color.Gray, fontSize = 11.sp)
+        }
+        Slider(value = value, onValueChange = onValue, valueRange = range)
+    }
+}
+
+@Composable
+private fun StudioImage(uri: Uri?) {
+    val context = LocalContext.current
+    var bitmap by remember(uri) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(uri) {
+        bitmap = if (uri == null) null else withContext(Dispatchers.IO) {
+            runCatching { context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } }.getOrNull()
+        }
+    }
+    if (bitmap != null) Image(bitmap!!.asImageBitmap(), "Image layer", Modifier.width(180.dp).heightIn(max = 220.dp), contentScale = ContentScale.Fit)
+}
