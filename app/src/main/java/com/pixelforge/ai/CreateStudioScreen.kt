@@ -50,6 +50,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.roundToInt
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.PI
 
@@ -192,6 +193,10 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
             if (changed != layers[index]) { saveHistory(); layers[index] = changed }
         }
     }
+    fun moveLayer(id: Int, x: Float, y: Float) {
+        val index = layers.indexOfFirst { it.id == id }
+        if (index >= 0) layers[index] = layers[index].copy(x = x, y = y)
+    }
 
     val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
@@ -286,6 +291,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                 val canvasWidth = artboardWidth
                 val canvasHeight = artboardHeight
                 val density = LocalDensity.current.density
+                val hapticFeedback = androidx.compose.ui.platform.LocalHapticFeedback.current
                 layers.filter { it.kind != "Image" || it.uri != null }.forEach { layer ->
                     key(layer.id) {
                         val layerZ = layers.indexOfFirst { it.id == layer.id }.toFloat()
@@ -294,16 +300,22 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                                 .offset(x = canvasWidth * layer.x, y = canvasHeight * layer.y)
                                 .graphicsLayer { rotationZ = layer.rotation; scaleX = layer.scale; scaleY = layer.scale }
                                 .pointerInput(layer.id, canvasWidth, canvasHeight) {
+                                    var snappedX = false
+                                    var snappedY = false
                                     detectDragGestures(
                                         onDragStart = { selectedId = layer.id },
                                         onDrag = { change, drag ->
                                             change.consume()
-                                            updateLayer(layer.id) { old ->
-                                                old.copy(
-                                                    x = (old.x + drag.x / density / canvasWidth.value).coerceIn(-2.5f, 2.5f),
-                                                    y = (old.y + drag.y / density / canvasHeight.value).coerceIn(-2.5f, 2.5f)
-                                                )
+                                            val nextX = (layer.x + drag.x / density / canvasWidth.value).coerceIn(-2.5f, 2.5f)
+                                            val nextY = (layer.y + drag.y / density / canvasHeight.value).coerceIn(-2.5f, 2.5f)
+                                            val snapX = abs(nextX) < .014f
+                                            val snapY = abs(nextY) < .014f
+                                            if ((snapX && !snappedX) || (snapY && !snappedY)) {
+                                                hapticFeedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                                             }
+                                            snappedX = snapX
+                                            snappedY = snapY
+                                            moveLayer(layer.id, if (snapX) 0f else nextX, if (snapY) 0f else nextY)
                                         }
                                     )
                                 }
