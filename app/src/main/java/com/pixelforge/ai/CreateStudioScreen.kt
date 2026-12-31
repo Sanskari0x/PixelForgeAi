@@ -19,6 +19,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.asImageBitmap
@@ -252,7 +253,19 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                         }
                     }
                 }
-                if (layers.isEmpty()) Text("Choose a tool below to start", color = Color.White.copy(alpha = .7f), modifier = Modifier.align(Alignment.Center))
+                if (layers.isEmpty()) {
+                    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Default.AddPhotoAlternate, null, tint = StudioAccent, modifier = Modifier.size(34.dp))
+                        Spacer(Modifier.height(8.dp))
+                        Text("Your canvas starts here", color = Color(0xFF24242A.toInt()), fontWeight = FontWeight.SemiBold)
+                        Text("Add an image or start with text", color = Color(0xFF55555D.toInt()), fontSize = 11.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { imagePicker.launch(arrayOf("image/*")) }) { Text("+ Add image") }
+                            OutlinedButton(onClick = { textDraft = "Your headline"; showTextDialog = true }) { Text("Add text") }
+                        }
+                    }
+                }
             }
         }
 
