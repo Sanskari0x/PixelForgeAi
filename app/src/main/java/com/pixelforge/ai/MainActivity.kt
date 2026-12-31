@@ -2,12 +2,16 @@
 package com.pixelforge.ai
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
+import android.graphics.BitmapFactory
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,13 +19,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val Ink = Color(0xFF101114)
 private val Panel = Color(0xFF1A1C21)
@@ -29,12 +36,20 @@ private val Panel2 = Color(0xFF252830)
 private val Accent = Color(0xFFB7A2FF)
 private val Muted = Color(0xFF969AA5)
 
+data class EditorLayer(
+    val id: Int,
+    val name: String,
+    val type: String,
+    val text: String = "",
+    val color: Color = Color(0xFF292929),
+    val imageUri: Uri? = null,
+    val visible: Boolean = true
+)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            PixelForgeApp()
-        }
+        setContent { PixelForgeApp() }
     }
 }
 
@@ -46,24 +61,21 @@ fun PixelForgeApp() {
         colorScheme = darkColorScheme(
             background = Ink,
             surface = Panel,
-            primary = Accent,
-            onBackground = Color.White,
-            onSurface = Color.White
+            primary = Accent
         )
     ) {
         Scaffold(
             containerColor = Ink,
             bottomBar = {
-                NavigationBar(
-                    containerColor = Panel,
-                    contentColor = Color.White
-                ) {
-                    listOf(
+                NavigationBar(containerColor = Panel) {
+                    val destinations = listOf(
                         Triple("Home", Icons.Default.Home, "Home"),
                         Triple("Create", Icons.Default.AddCircleOutline, "Create"),
                         Triple("Projects", Icons.Default.FolderOpen, "Projects"),
                         Triple("AI Studio", Icons.Default.AutoAwesome, "AI Studio")
-                    ).forEach { (label, icon, route) ->
+                    )
+
+                    destinations.forEach { (label, icon, route) ->
                         NavigationBarItem(
                             selected = selected == route,
                             onClick = { selected = route },
@@ -75,22 +87,25 @@ fun PixelForgeApp() {
             }
         ) { padding ->
             when (selected) {
-                "Create" -> EditorScreen(Modifier.padding(padding))
+                "Create" -> EditorScreen(
+                    Modifier.padding(padding),
+                    onBack = { selected = "Home" }
+                )
 
                 "Projects" -> PlaceholderScreen(
                     "Your projects",
-                    "Saved editable designs will appear here.",
+                    "Your saved projects will appear here.",
                     Modifier.padding(padding)
                 )
 
                 "AI Studio" -> PlaceholderScreen(
                     "AI Studio",
-                    "On-device background removal and enhancement models will be connected here.",
+                    "AI editing tools will be added here.",
                     Modifier.padding(padding)
                 )
 
                 else -> HomeScreen(
-                    modifier = Modifier.padding(padding),
+                    Modifier.padding(padding),
                     onCreate = { selected = "Create" }
                 )
             }
@@ -104,283 +119,270 @@ fun HomeScreen(
     onCreate: () -> Unit
 ) {
     Column(
-        modifier
-            .fillMaxSize()
-            .padding(horizontal = 20.dp)
+        modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(20.dp)
     ) {
         Spacer(Modifier.height(22.dp))
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    "PIXELFORGE",
-                    color = Muted,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.sp
-                )
+        Text("PIXELFORGE", color = Muted, fontSize = 11.sp,
+            fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
 
-                Text(
-                    "Create something\nremarkable.",
-                    fontSize = 30.sp,
-                    lineHeight = 35.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .background(Panel2, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Default.AccountCircle,
-                    contentDescription = "Account",
-                    tint = Color.White
-                )
-            }
-        }
+        Text("Create something\nremarkable.",
+            fontSize = 30.sp, lineHeight = 35.sp,
+            fontWeight = FontWeight.SemiBold)
 
         Spacer(Modifier.height(22.dp))
 
-        Surface(
+        Button(
             onClick = onCreate,
-            color = Accent,
-            shape = RoundedCornerShape(20.dp),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Accent)
         ) {
-            Row(
-                Modifier.padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Default.Add, null, tint = Ink)
-                Spacer(Modifier.width(10.dp))
-
-                Text(
-                    "Create a design",
-                    color = Ink,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
-                )
-
-                Spacer(Modifier.weight(1f))
-                Icon(Icons.Default.ArrowForward, null, tint = Ink)
-            }
+            Icon(Icons.Default.Add, null, tint = Ink)
+            Spacer(Modifier.width(8.dp))
+            Text("Create a design", color = Ink)
         }
 
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(25.dp))
+        Text("Start creating", fontSize = 19.sp, fontWeight = FontWeight.Bold)
 
-        Text(
-            "Start with a format",
-            fontSize = 18.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        val formats = listOf(
-            "Poster" to "A3 · A4 · Custom",
-            "Social" to "Post · Story · Cover",
-            "Invitation" to "Birthday · Events",
-            "Print" to "Flyer · Card · Brochure"
-        )
-
-        formats.chunked(2).forEach { row ->
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth()
+        listOf("Poster", "Social media", "Invitation", "Print design").forEach {
+            Card(
+                onClick = onCreate,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                colors = CardDefaults.cardColors(containerColor = Panel)
             ) {
-                row.forEach { (name, detail) ->
-                    Surface(
-                        color = Panel,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(bottom = 10.dp)
-                    ) {
-                        Column(Modifier.padding(15.dp)) {
-                            Icon(
-                                formatIcon(name),
-                                contentDescription = name,
-                                tint = Accent,
-                                modifier = Modifier.size(22.dp)
-                            )
-
-                            Spacer(Modifier.height(14.dp))
-                            Text(name, fontWeight = FontWeight.SemiBold)
-                            Text(detail, color = Muted, fontSize = 11.sp)
-                        }
-                    }
-                }
-
-                if (row.size == 1) {
-                    Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-
-        Spacer(Modifier.height(10.dp))
-
-        Text(
-            "Design tools",
-            fontSize = 18.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        val tools = listOf(
-            "Layers",
-            "Typography",
-            "Color",
-            "Images",
-            "Elements",
-            "AI"
-        )
-
-        val icons = listOf(
-            Icons.Default.Layers,
-            Icons.Default.TextFields,
-            Icons.Default.Palette,
-            Icons.Default.Image,
-            Icons.Default.Category,
-            Icons.Default.AutoAwesome
-        )
-
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            items(tools.size) { i ->
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.width(66.dp)
+                Row(
+                    Modifier.padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        Modifier
-                            .size(48.dp)
-                            .background(
-                                Panel2,
-                                RoundedCornerShape(15.dp)
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            icons[i],
-                            contentDescription = tools[i],
-                            tint = Color.White
-                        )
-                    }
-
-                    Spacer(Modifier.height(6.dp))
-
-                    Text(
-                        tools[i],
-                        color = Muted,
-                        fontSize = 10.sp
-                    )
+                    Icon(Icons.Default.Dashboard, null, tint = Accent)
+                    Spacer(Modifier.width(14.dp))
+                    Text(it, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    Icon(Icons.Default.ArrowForward, null, tint = Muted)
                 }
             }
         }
     }
 }
 
-private fun formatIcon(name: String): ImageVector =
-    when (name) {
-        "Poster" -> Icons.Default.CropPortrait
-        "Social" -> Icons.Default.GridView
-        "Invitation" -> Icons.Default.Celebration
-        else -> Icons.Default.Print
+@Composable
+fun EditorScreen(
+    modifier: Modifier = Modifier,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+
+    val layers = remember {
+        mutableStateListOf<EditorLayer>()
     }
 
-@Composable
-fun EditorScreen(modifier: Modifier = Modifier) {
+    val undoStack = remember {
+        mutableStateListOf<List<EditorLayer>>()
+    }
+
+    val redoStack = remember {
+        mutableStateListOf<List<EditorLayer>>()
+    }
+
+    var nextId by remember { mutableIntStateOf(1) }
+    var selectedId by remember { mutableIntStateOf(-1) }
     var tab by remember { mutableStateOf("Design") }
+    var background by remember { mutableStateOf(Color(0xFFE9E2D6)) }
+    var showTextDialog by remember { mutableStateOf(false) }
+    var showSizeDialog by remember { mutableStateOf(false) }
+    var textValue by remember { mutableStateOf("") }
+    var canvasSize by remember { mutableStateOf("1080 × 1350 px") }
+
+    val selectedLayer = layers.find { it.id == selectedId }
+
+    fun saveHistory() {
+        undoStack.add(layers.toList())
+        if (undoStack.size > 30) undoStack.removeAt(0)
+        redoStack.clear()
+    }
+
+    fun addLayer(layer: EditorLayer) {
+        saveHistory()
+        layers.add(layer)
+        selectedId = layer.id
+        nextId++
+    }
+
+    fun undo() {
+        if (undoStack.isNotEmpty()) {
+            redoStack.add(layers.toList())
+            val previous = undoStack.removeAt(undoStack.lastIndex)
+            layers.clear()
+            layers.addAll(previous)
+            selectedId = layers.lastOrNull()?.id ?: -1
+        }
+    }
+
+    fun redo() {
+        if (redoStack.isNotEmpty()) {
+            undoStack.add(layers.toList())
+            val next = redoStack.removeAt(redoStack.lastIndex)
+            layers.clear()
+            layers.addAll(next)
+            selectedId = layers.lastOrNull()?.id ?: -1
+        }
+    }
+
+    val imagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            addLayer(
+                EditorLayer(
+                    id = nextId,
+                    name = "Image $nextId",
+                    type = "Image",
+                    imageUri = uri
+                )
+            )
+        }
+    }
 
     Column(modifier.fillMaxSize()) {
 
+        // EDITOR HEADER
+
         Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().background(Panel).padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Default.ArrowBack, null, tint = Color.White)
-
-            Spacer(Modifier.width(14.dp))
-
-            Column(Modifier.weight(1f)) {
-                Text("Untitled design", fontWeight = FontWeight.SemiBold)
-                Text("1080 × 1350 px", color = Muted, fontSize = 11.sp)
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.ArrowBack, "Back")
             }
 
-            Icon(Icons.Default.Undo, null, tint = Color.White)
-            Spacer(Modifier.width(16.dp))
-            Icon(Icons.Default.Redo, null, tint = Color.White)
-            Spacer(Modifier.width(16.dp))
-            Icon(Icons.Default.IosShare, null, tint = Accent)
+            Column(Modifier.weight(1f)) {
+                Text("Untitled design", fontWeight = FontWeight.Bold)
+                Text(canvasSize, color = Muted, fontSize = 11.sp)
+            }
+
+            IconButton(onClick = { undo() }) {
+                Icon(Icons.Default.Undo, "Undo")
+            }
+
+            IconButton(onClick = { redo() }) {
+                Icon(Icons.Default.Redo, "Redo")
+            }
+
+            IconButton(onClick = {
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(
+                        Intent.EXTRA_TEXT,
+                        "PixelForge AI project: Untitled design"
+                    )
+                }
+                context.startActivity(
+                    Intent.createChooser(intent, "Share project")
+                )
+            }) {
+                Icon(Icons.Default.IosShare, "Share", tint = Accent)
+            }
         }
 
+        // CANVAS
+
         Box(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
+            Modifier.weight(1f).fillMaxWidth()
                 .background(Color(0xFF0B0C0E))
-                .padding(18.dp),
+                .padding(16.dp),
             contentAlignment = Alignment.Center
         ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(4f / 5f)
-                    .background(
-                        Color(0xFFE9E2D6),
-                        RoundedCornerShape(2.dp)
+            BoxWithConstraints(
+                Modifier.fillMaxWidth()
+                    .aspectRatio(
+                        if (canvasSize.startsWith("1080 × 1080")) 1f
+                        else if (canvasSize.startsWith("1920 × 1080")) 16f / 9f
+                        else 4f / 5f
                     )
+                    .background(background, RoundedCornerShape(3.dp))
             ) {
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                Box(
+                    Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        "YOUR DESIGN",
-                        color = Color(0xFF252525),
-                        fontSize = 27.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 1.sp
-                    )
+                    Column(
+                        Modifier.fillMaxSize().padding(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        layers.filter { it.visible }.forEach { layer ->
+                            when (layer.type) {
+                                "Text" -> Text(
+                                    layer.text,
+                                    color = layer.color,
+                                    fontSize = 25.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .clickable { selectedId = layer.id }
+                                        .padding(4.dp)
+                                )
 
-                    Spacer(Modifier.height(8.dp))
+                                "Shape" -> Box(
+                                    Modifier
+                                        .size(75.dp)
+                                        .background(
+                                            layer.color,
+                                            RoundedCornerShape(12.dp)
+                                        )
+                                        .clickable {
+                                            selectedId = layer.id
+                                        }
+                                )
 
-                    Text(
-                        "Add photos, text and elements",
-                        color = Color(0xFF555555),
-                        fontSize = 10.sp
-                    )
+                                "Image" -> {
+                                    ImageLayerPreview(
+                                        uri = layer.imageUri,
+                                        onClick = {
+                                            selectedId = layer.id
+                                        }
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                        }
+
+                        if (layers.none { it.visible }) {
+                            Text(
+                                "YOUR DESIGN",
+                                color = Color.DarkGray,
+                                fontSize = 25.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                            Text(
+                                "Add photos, text and elements",
+                                color = Color.Gray,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
                 }
             }
         }
 
+        // TOOL NAVIGATION
+
         Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().background(Panel)
+                .horizontalScroll(rememberScrollState())
+                .padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             listOf(
-                "Design",
-                "Text",
-                "Images",
-                "Elements",
-                "Layers"
+                "Design", "Text", "Images", "Elements", "Layers"
             ).forEach { item ->
-
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
+                    modifier = Modifier.width(70.dp)
                         .clickable { tab = item }
-                        .padding(5.dp)
+                        .padding(7.dp)
                 ) {
                     Icon(
                         when (item) {
@@ -390,7 +392,7 @@ fun EditorScreen(modifier: Modifier = Modifier) {
                             "Elements" -> Icons.Default.Category
                             else -> Icons.Default.Layers
                         },
-                        contentDescription = item,
+                        null,
                         tint = if (tab == item) Accent else Muted
                     )
 
@@ -403,47 +405,358 @@ fun EditorScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        Surface(
-            color = Panel,
-            modifier = Modifier.fillMaxWidth()
+        // TOOL PANEL
+
+        Column(
+            Modifier.fillMaxWidth()
+                .heightIn(min = 150.dp, max = 250.dp)
+                .background(Panel)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp)
         ) {
-            Column(Modifier.padding(16.dp)) {
-                Text(tab, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
+            Text(tab, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Spacer(Modifier.height(12.dp))
 
-                when (tab) {
-                    "Text" -> Text(
-                        "Add heading · Add subheading · Add body text",
-                        color = Muted,
-                        fontSize = 12.sp
-                    )
+            when (tab) {
 
-                    "Images" -> Text(
-                        "Import from device · Search online images",
-                        color = Muted,
-                        fontSize = 12.sp
-                    )
+                "Design" -> {
+                    Button(
+                        onClick = { showSizeDialog = true },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Panel2
+                        )
+                    ) {
+                        Icon(Icons.Default.AspectRatio, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Canvas size")
+                    }
 
-                    "Elements" -> Text(
-                        "Shapes · Lines · Stickers · Frames",
-                        color = Muted,
-                        fontSize = 12.sp
-                    )
+                    Text("Background color", color = Muted)
+                    Spacer(Modifier.height(8.dp))
 
-                    "Layers" -> Text(
-                        "Layer stack · Reorder · Hide · Lock",
-                        color = Muted,
-                        fontSize = 12.sp
-                    )
+                    ColorOptions { color ->
+                        background = color
+                    }
+                }
 
-                    else -> Text(
-                        "Templates · Canvas size · Background",
+                "Text" -> {
+                    Button(
+                        onClick = {
+                            textValue = ""
+                            showTextDialog = true
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Accent
+                        )
+                    ) {
+                        Icon(Icons.Default.Add, null, tint = Ink)
+                        Text("Add text", color = Ink)
+                    }
+
+                    if (selectedLayer?.type == "Text") {
+                        Button(
+                            onClick = {
+                                textValue = selectedLayer.text
+                                showTextDialog = true
+                            }
+                        ) {
+                            Text("Edit selected text")
+                        }
+                    }
+
+                    Text(
+                        "Select a text layer to edit it.",
                         color = Muted,
                         fontSize = 12.sp
                     )
                 }
+
+                "Images" -> {
+                    Button(
+                        onClick = { imagePicker.launch("image/*") },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Accent
+                        )
+                    ) {
+                        Icon(Icons.Default.AddPhotoAlternate, null, tint = Ink)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Choose image", color = Ink)
+                    }
+
+                    Text(
+                        "Select a photo from your device gallery.",
+                        color = Muted,
+                        fontSize = 12.sp
+                    )
+                }
+
+                "Elements" -> {
+                    Button(
+                        onClick = {
+                            addLayer(
+                                EditorLayer(
+                                    id = nextId,
+                                    name = "Rectangle $nextId",
+                                    type = "Shape",
+                                    color = Accent
+                                )
+                            )
+                        }
+                    ) {
+                        Icon(Icons.Default.CropSquare, null)
+                        Text("Add rectangle")
+                    }
+
+                    Text("Shape color", color = Muted)
+                    ColorOptions { color ->
+                        val index = layers.indexOfFirst {
+                            it.id == selectedId
+                        }
+                        if (index >= 0 && layers[index].type == "Shape") {
+                            saveHistory()
+                            layers[index] = layers[index].copy(color = color)
+                        }
+                    }
+                }
+
+                "Layers" -> {
+                    if (layers.isEmpty()) {
+                        Text("No layers yet. Add text, images or shapes.",
+                            color = Muted)
+                    }
+
+                    layers.forEach { layer ->
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                                .background(
+                                    if (selectedId == layer.id)
+                                        Panel2 else Ink,
+                                    RoundedCornerShape(8.dp)
+                                )
+                                .clickable { selectedId = layer.id }
+                                .padding(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                when (layer.type) {
+                                    "Text" -> Icons.Default.TextFields
+                                    "Image" -> Icons.Default.Image
+                                    else -> Icons.Default.CropSquare
+                                },
+                                null,
+                                tint = Accent
+                            )
+
+                            Spacer(Modifier.width(8.dp))
+                            Text(layer.name, modifier = Modifier.weight(1f),
+                                fontSize = 12.sp)
+
+                            IconButton(onClick = {
+                                val i = layers.indexOfFirst {
+                                    it.id == layer.id
+                                }
+                                if (i >= 0) {
+                                    saveHistory()
+                                    layers[i] = layers[i].copy(
+                                        visible = !layers[i].visible
+                                    )
+                                }
+                            }) {
+                                Icon(
+                                    if (layer.visible)
+                                        Icons.Default.Visibility
+                                    else Icons.Default.VisibilityOff,
+                                    "Toggle visibility"
+                                )
+                            }
+
+                            IconButton(onClick = {
+                                val i = layers.indexOfFirst {
+                                    it.id == layer.id
+                                }
+                                if (i > 0) {
+                                    saveHistory()
+                                    val current = layers.removeAt(i)
+                                    layers.add(i - 1, current)
+                                }
+                            }) {
+                                Icon(Icons.Default.ArrowUpward, "Move up")
+                            }
+
+                            IconButton(onClick = {
+                                val i = layers.indexOfFirst {
+                                    it.id == layer.id
+                                }
+                                if (i >= 0) {
+                                    saveHistory()
+                                    layers.removeAt(i)
+                                    if (selectedId == layer.id) {
+                                        selectedId = -1
+                                    }
+                                }
+                            }) {
+                                Icon(Icons.Default.Delete, "Delete")
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+
+    // TEXT EDITOR DIALOG
+
+    if (showTextDialog) {
+        AlertDialog(
+            onDismissRequest = { showTextDialog = false },
+            title = { Text("Text editor") },
+            text = {
+                OutlinedTextField(
+                    value = textValue,
+                    onValueChange = { textValue = it },
+                    label = { Text("Enter your text") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (textValue.isNotBlank()) {
+                        val existing = layers.indexOfFirst {
+                            it.id == selectedId && it.type == "Text"
+                        }
+
+                        if (existing >= 0 && tab == "Text") {
+                            saveHistory()
+                            layers[existing] =
+                                layers[existing].copy(text = textValue)
+                        } else {
+                            addLayer(
+                                EditorLayer(
+                                    id = nextId,
+                                    name = "Text $nextId",
+                                    type = "Text",
+                                    text = textValue
+                                )
+                            )
+                        }
+                    }
+                    showTextDialog = false
+                }) {
+                    Text("Apply")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showTextDialog = false
+                }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    // CANVAS SIZE DIALOG
+
+    if (showSizeDialog) {
+        AlertDialog(
+            onDismissRequest = { showSizeDialog = false },
+            title = { Text("Canvas size") },
+            text = {
+                Column {
+                    listOf(
+                        "1080 × 1350 px",
+                        "1080 × 1080 px",
+                        "1920 × 1080 px",
+                        "720 × 1280 px"
+                    ).forEach { size ->
+                        TextButton(
+                            onClick = {
+                                canvasSize = size
+                                showSizeDialog = false
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(size)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showSizeDialog = false
+                }) {
+                    Text("Close")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+fun ColorOptions(onSelect: (Color) -> Unit) {
+    val colors = listOf(
+        Color.White,
+        Color.Black,
+        Color(0xFFB7A2FF),
+        Color(0xFFFF8B8B),
+        Color(0xFF80CFA9),
+        Color(0xFF80B9FF),
+        Color(0xFFFFD166),
+        Color(0xFFE9E2D6)
+    )
+
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        colors.forEach { color ->
+            Box(
+                Modifier.size(34.dp)
+                    .background(color, CircleShape)
+                    .border(1.dp, Muted, CircleShape)
+                    .clickable { onSelect(color) }
+            )
+        }
+    }
+}
+
+@Composable
+fun ImageLayerPreview(
+    uri: Uri?,
+    onClick: () -> Unit
+) {
+    val context = LocalContext.current
+    var bitmap by remember(uri) {
+        mutableStateOf<android.graphics.Bitmap?>(null)
+    }
+
+    LaunchedEffect(uri) {
+        if (uri != null) {
+            bitmap = withContext(Dispatchers.IO) {
+                try {
+                    context.contentResolver.openInputStream(uri)?.use {
+                        BitmapFactory.decodeStream(it)
+                    }
+                } catch (e: Exception) {
+                    null
+                }
+            }
+        }
+    }
+
+    if (bitmap != null) {
+        androidx.compose.foundation.Image(
+            bitmap = bitmap!!.asImageBitmap(),
+            contentDescription = "Imported image",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxWidth(0.85f)
+                .heightIn(max = 220.dp)
+                .clickable { onClick() }
+        )
+    } else {
+        Text("Loading image...", color = Color.Gray)
     }
 }
 
@@ -454,17 +767,10 @@ fun PlaceholderScreen(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier
-            .fillMaxSize()
-            .padding(22.dp),
+        modifier.fillMaxSize().padding(22.dp),
         verticalArrangement = Arrangement.Center
     ) {
-        Text(
-            title,
-            fontSize = 27.sp,
-            fontWeight = FontWeight.Bold
-        )
-
+        Text(title, fontSize = 27.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(description, color = Muted)
     }
