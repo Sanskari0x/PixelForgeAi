@@ -9,6 +9,8 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,6 +26,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -161,7 +166,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
 
     Column(modifier.fillMaxSize().background(StudioInk)) {
         Row(
-            Modifier.fillMaxWidth().background(StudioPanel).padding(horizontal = 8.dp, vertical = 4.dp),
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).background(StudioPanel).padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") }
@@ -183,9 +188,9 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             IconButton(onClick = { layers.clear(); selectedId = -1 }) { Icon(Icons.Default.DeleteSweep, "Clear design", tint = Color.White) }
         }
 
-        Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF08090B.toInt())).padding(12.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF0E0E10.toInt())).padding(12.dp), contentAlignment = Alignment.Center) {
             BoxWithConstraints(
-                Modifier.fillMaxWidth().aspectRatio(canvasRatio).clip(RoundedCornerShape(8.dp))
+                Modifier.fillMaxWidth().aspectRatio(canvasRatio).shadow(18.dp, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))
                     .background(if (gradient) Brush.linearGradient(listOf(gradientStart, gradientEnd)) else Brush.linearGradient(listOf(background, background)))
             ) {
                 val canvasWidth = maxWidth
@@ -275,7 +280,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         }
 
         Column(
-            Modifier.fillMaxWidth().heightIn(min = 205.dp, max = 340.dp)
+            Modifier.fillMaxWidth().heightIn(min = 96.dp, max = 184.dp)
                 .background(StudioPanel).verticalScroll(rememberScrollState()).padding(12.dp)
         ) {
             when (tab) {
