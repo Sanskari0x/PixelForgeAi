@@ -562,7 +562,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                         activeTool = action
                         when (action) {
                             "Edit Text", "Font", "Spacing", "Shadow", "Align" -> tab = "Text"
-                            "Fill Color", "Gradient", "Color", "Border", "Radius", "Opacity" -> { tab = "Style"; gradientTarget = "Layer" }
+                            "Color", "Fill Color", "Gradient", "Border", "Radius", "Opacity" -> { tab = "Style"; gradientTarget = "Layer" }
                             "Adjust", "AI Cutout", "Masking", "Filters", "Crop" -> tab = "Grade"
                             "Delete" -> { saveHistory(); layers.removeAll { it.id == active.id }; selectedId = -1; activeTool = null }
                         }
