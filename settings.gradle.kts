@@ -4,4 +4,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "PixelForgeAI"
-include(":app")
+include(":app", ":engine-shader", ":engine-poster", ":engine-export")
