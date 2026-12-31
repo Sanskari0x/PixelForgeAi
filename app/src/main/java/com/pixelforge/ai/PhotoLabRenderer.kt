@@ -27,6 +27,7 @@ class PhotoLabRenderer(
     private var rotationDegrees = 0
     private var flipHorizontal = false
     private var adjustments = FloatArray(13) { index -> if (index == 1 || index == 6) 1f else 0f }
+    private var colorGrades = FloatArray(9)
     private var readyReported = false
 
     // x, y, u, v. Rebuilt to aspect-fit the original image in the current viewport.
@@ -39,6 +40,10 @@ class PhotoLabRenderer(
 
     fun setAdjustments(values: FloatArray) {
         adjustments = FloatArray(13) { index -> values.getOrElse(index) { if (index == 1 || index == 6) 1f else 0f } }
+    }
+
+    fun setColorGrades(values: FloatArray) {
+        colorGrades = FloatArray(9) { values.getOrElse(it) { 0f } }
     }
 
     fun setTransform(rotation: Int, flip: Boolean) {
@@ -93,6 +98,9 @@ class PhotoLabRenderer(
         names.forEachIndexed { index, name ->
             GLES30.glUniform1f(GLES30.glGetUniformLocation(program, name), adjustments[index])
         }
+        GLES30.glUniform3f(GLES30.glGetUniformLocation(program, "uShadowGrade"), colorGrades[0], colorGrades[1], colorGrades[2])
+        GLES30.glUniform3f(GLES30.glGetUniformLocation(program, "uMidtoneGrade"), colorGrades[3], colorGrades[4], colorGrades[5])
+        GLES30.glUniform3f(GLES30.glGetUniformLocation(program, "uHighlightGrade"), colorGrades[6], colorGrades[7], colorGrades[8])
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         GLES30.glDisableVertexAttribArray(position)
         GLES30.glDisableVertexAttribArray(texCoord)
@@ -177,6 +185,7 @@ class PhotoLabRenderer(
             out vec4 fragColor;
             uniform sampler2D uTexture;
             uniform float uRotation, uFlip;
+            uniform vec3 uShadowGrade, uMidtoneGrade, uHighlightGrade;
             uniform float uExposure, uContrast, uHighlights, uShadows, uTemperature;
             uniform float uTint, uSaturation, uHue, uHsl, uClarity, uSharpen, uVignette, uReserved;
             vec3 rgb2hsv(vec3 c) {
@@ -204,7 +213,13 @@ class PhotoLabRenderer(
                 c = (c - 0.5) * uContrast + 0.5;
                 c += uTemperature * vec3(0.08, 0.0, -0.08) + uTint * vec3(0.0, 0.06, 0.0);
                 c += uHighlights * max(l - 0.5, 0.0) * 0.35;
-                c += uShadows * (1.0 - smoothstep(0.0, 0.65, l)) * 0.35;
+                float shadowWeight = 1.0 - smoothstep(0.05, 0.55, l);
+                float highlightWeight = smoothstep(0.45, 0.95, l);
+                float midtoneWeight = max(0.0, 1.0 - shadowWeight - highlightWeight);
+                c += uShadows * shadowWeight * 0.35;
+                c += uShadowGrade * shadowWeight * 0.35;
+                c += uMidtoneGrade * midtoneWeight * 0.35;
+                c += uHighlightGrade * highlightWeight * 0.35;
                 vec2 p = vUv - 0.5;
                 float edge = smoothstep(0.15, 0.72, dot(p, p) * 2.0);
                 c *= 1.0 - edge * uVignette * 0.65;
