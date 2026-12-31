@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -79,6 +80,10 @@ fun PhotoLabScreen(
     var vignette by remember { mutableFloatStateOf(0f) }
     var hue by remember { mutableFloatStateOf(0f) }
     var hsl by remember { mutableFloatStateOf(1f) }
+    var hslChannel by remember { mutableStateOf("Red") }
+    var shadowGrade by remember { mutableStateOf(Color(0xFF808080)) }
+    var midtoneGrade by remember { mutableStateOf(Color(0xFF808080)) }
+    var highlightGrade by remember { mutableStateOf(Color(0xFF808080)) }
     var cropRatio by remember { mutableStateOf("Free") }
     var cropRotation by remember { mutableIntStateOf(0) }
     var cropFlip by remember { mutableStateOf(false) }
@@ -211,6 +216,19 @@ fun PhotoLabScreen(
                             view.requestRender()
                         }
                     }
+                    LaunchedEffect(gpuView, shadowGrade, midtoneGrade, highlightGrade, before) {
+                        gpuView?.let { view ->
+                            view.queueEvent {
+                                fun channel(value: Color, component: (Color) -> Float): Float = if (before) 0f else component(value) - .5f
+                                gpuRenderer?.setColorGrades(floatArrayOf(
+                                    channel(shadowGrade) { it.red }, channel(shadowGrade) { it.green }, channel(shadowGrade) { it.blue },
+                                    channel(midtoneGrade) { it.red }, channel(midtoneGrade) { it.green }, channel(midtoneGrade) { it.blue },
+                                    channel(highlightGrade) { it.red }, channel(highlightGrade) { it.green }, channel(highlightGrade) { it.blue }
+                                ))
+                            }
+                            view.requestRender()
+                        }
+                    }
                     if (!glReady) {
                         Image(bitmap.asImageBitmap(), "Photo preview fallback", Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                     }
@@ -273,6 +291,26 @@ fun PhotoLabScreen(
                             PhotoRuler("Saturation", saturation, 0f..2f) { captureUndo(); saturation = it }
                             PhotoRuler("Hue", hue, -180f..180f) { captureUndo(); hue = it }
                             PhotoRuler("HSL", hsl, 0f..2f) { captureUndo(); hsl = it }
+                            Text("3-WAY COLOR GRADING", color = PhotoMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                PhotoGradeWheel("Shadows", shadowGrade) { shadowGrade = it }
+                                PhotoGradeWheel("Midtones", midtoneGrade) { midtoneGrade = it }
+                                PhotoGradeWheel("Highlights", highlightGrade) { highlightGrade = it }
+                            }
+                            Text("8-CHANNEL HSL MIXER · $hslChannel", color = PhotoMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                listOf(
+                                    "Red" to Color(0xFFE45B62), "Orange" to Color(0xFFE69A52),
+                                    "Yellow" to Color(0xFFE5D35A), "Green" to Color(0xFF65B978),
+                                    "Cyan" to Color(0xFF58C7C5), "Blue" to Color(0xFF5C8FE6),
+                                    "Purple" to Color(0xFF9B73D8), "Magenta" to Color(0xFFD86FAE)
+                                ).forEach { (name, swatch) ->
+                                    Box(Modifier.size(25.dp).clip(RoundedCornerShape(50)).background(swatch)
+                                        .then(if (hslChannel == name) Modifier.padding(2.dp).border(2.dp, Color.White, RoundedCornerShape(50)) else Modifier)
+                                        .clickable { hslChannel = name })
+                                }
+                            }
+                            Text("Adjust Hue and HSL strength for the selected colour family.", color = PhotoMuted, fontSize = 10.sp)
                         }
                         "Detail" -> {
                             PhotoRuler("Clarity", clarity, 0f..1f) { captureUndo(); clarity = it }
@@ -325,6 +363,39 @@ fun PhotoLabScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PhotoGradeWheel(label: String, color: Color, onColorChange: (Color) -> Unit) {
+    fun pick(point: Offset, width: Float, height: Float): Color {
+        val dx = point.x - width / 2f
+        val dy = point.y - height / 2f
+        val hue = ((kotlin.math.atan2(dy, dx) * 180.0 / Math.PI + 360.0) % 360.0).toFloat()
+        val radius = min(width, height) * .46f
+        val saturation = (kotlin.math.sqrt(dx * dx + dy * dy) / radius).coerceIn(0f, 1f)
+        return Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, 1f)))
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(Modifier.size(76.dp).pointerInput(Unit) {
+            detectTapGestures { point -> onColorChange(pick(point, size.width.toFloat(), size.height.toFloat())) }
+        }.pointerInput(Unit) {
+            detectDragGestures { change, _ ->
+                change.consume()
+                onColorChange(pick(change.position, size.width.toFloat(), size.height.toFloat()))
+            }
+        }) {
+            val diameter = min(size.width, size.height) * .92f
+            val left = (size.width - diameter) / 2f
+            val top = (size.height - diameter) / 2f
+            for (degree in 0 until 360 step 3) {
+                drawArc(Color(android.graphics.Color.HSVToColor(floatArrayOf(degree.toFloat(), 1f, 1f))),
+                    degree.toFloat(), 4f, true, Offset(left, top), androidx.compose.ui.geometry.Size(diameter, diameter))
+            }
+            drawCircle(Color(0xFF25252C), diameter * .28f)
+            drawCircle(color, diameter * .20f)
+        }
+        Text(label, color = Color.White, fontSize = 10.sp)
     }
 }
 
