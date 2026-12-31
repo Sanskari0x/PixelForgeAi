@@ -14,6 +14,7 @@ import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -103,6 +104,7 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
                     uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             } catch (_: Exception) { }
+            sourceUri = uri
             scope.launch {
                 source = withContext(Dispatchers.IO) {
                     context.contentResolver.openInputStream(uri)?.use {
@@ -209,7 +211,7 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
                 Triple("Looks", Icons.Default.AutoAwesome, "Looks"),
                 Triple("Light", Icons.Default.Brightness6, "Light"),
                 Triple("Color", Icons.Default.Palette, "Color"),
-                Triple("Transform", Icons.Default.CropRotate, "Transform")
+                Triple("Transform", Icons.Default.Tune, "Transform")
             ).forEach { (label, icon, key) ->
                 Column(
                     Modifier.width(78.dp).clickable { activeTool = key }.padding(vertical = 5.dp),
