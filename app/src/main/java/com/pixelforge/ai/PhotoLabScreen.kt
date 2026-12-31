@@ -71,6 +71,18 @@ fun PhotoLabScreen(
     var detail by remember { mutableFloatStateOf(0f) }
     var hue by remember { mutableFloatStateOf(0f) }
     var hsl by remember { mutableFloatStateOf(1f) }
+    var undoValues by remember { mutableStateOf<List<Float>?>(null) }
+    fun captureUndo() {
+        undoValues = listOf(exposure, contrast, highlights, shadows, temperature, tint, saturation, detail, hue, hsl)
+    }
+    fun performUndo() {
+        undoValues?.let { values ->
+            exposure = values[0]; contrast = values[1]; highlights = values[2]; shadows = values[3]
+            temperature = values[4]; tint = values[5]; saturation = values[6]; detail = values[7]
+            hue = values[8]; hsl = values[9]
+            undoValues = null
+        }
+    }
     var status by remember { mutableStateOf("Choose a photo to begin") }
 
     fun decodePhoto(uri: Uri) {
@@ -109,11 +121,9 @@ fun PhotoLabScreen(
         ) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = Color.White) }
             Text("Edit photo", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            IconButton(onClick = {
-                exposure = 0f; contrast = 1f; highlights = 0f; shadows = 0f
-                temperature = 0f; tint = 0f; saturation = 1f; detail = 0f; hue = 0f; hsl = 1f
-                status = "Adjustments reset"
-            }) { Icon(Icons.Default.Undo, "Reset adjustments", tint = Color.White) }
+            IconButton(onClick = { performUndo() }, enabled = undoValues != null) {
+                Icon(Icons.Default.Undo, "Undo last adjustment", tint = if (undoValues != null) Color.White else PhotoMuted)
+            }
             Box(
                 Modifier.size(44.dp).pointerInput(Unit) {
                     detectTapGestures(onPress = {
@@ -221,19 +231,19 @@ fun PhotoLabScreen(
                             Text("Natural GPU preview · adjust Light and Color for a custom grade", color = Color.White, fontSize = 12.sp)
                         }
                         "Light" -> {
-                            PhotoRuler("Exposure", exposure, -2f..2f) { exposure = it }
-                            PhotoRuler("Contrast", contrast, 0f..2f) { contrast = it }
-                            PhotoRuler("Highlights", highlights, -1f..1f) { highlights = it }
-                            PhotoRuler("Shadows", shadows, -1f..1f) { shadows = it }
+                            PhotoRuler("Exposure", exposure, -2f..2f) { captureUndo(); exposure = it }
+                            PhotoRuler("Contrast", contrast, 0f..2f) { captureUndo(); contrast = it }
+                            PhotoRuler("Highlights", highlights, -1f..1f) { captureUndo(); highlights = it }
+                            PhotoRuler("Shadows", shadows, -1f..1f) { captureUndo(); shadows = it }
                         }
                         "Color" -> {
-                            PhotoRuler("Temperature", temperature, -1f..1f) { temperature = it }
-                            PhotoRuler("Tint", tint, -1f..1f) { tint = it }
-                            PhotoRuler("Saturation", saturation, 0f..2f) { saturation = it }
-                            PhotoRuler("Hue", hue, -180f..180f) { hue = it }
-                            PhotoRuler("HSL", hsl, 0f..2f) { hsl = it }
+                            PhotoRuler("Temperature", temperature, -1f..1f) { captureUndo(); temperature = it }
+                            PhotoRuler("Tint", tint, -1f..1f) { captureUndo(); tint = it }
+                            PhotoRuler("Saturation", saturation, 0f..2f) { captureUndo(); saturation = it }
+                            PhotoRuler("Hue", hue, -180f..180f) { captureUndo(); hue = it }
+                            PhotoRuler("HSL", hsl, 0f..2f) { captureUndo(); hsl = it }
                         }
-                        "Detail" -> PhotoRuler("Detail", detail, 0f..1f) { detail = it }
+                        "Detail" -> PhotoRuler("Detail", detail, 0f..1f) { captureUndo(); detail = it }
                         "Masking" -> Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             listOf("AI Subject", "Linear", "Radial").forEach { label ->
                                 AssistChip(onClick = { status = "$label mask selected" }, label = { Text(label) })
