@@ -239,7 +239,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             BoxWithConstraints(
                 Modifier.fillMaxWidth().aspectRatio(canvasRatio).shadow(18.dp, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))
                      .background(when { !gradient -> Brush.linearGradient(listOf(background, background)); gradientMode == "Radial" -> Brush.radialGradient(listOf(gradientStart, gradientEnd)); else -> Brush.linearGradient(listOf(gradientStart, gradientEnd)) })
-                    .pointerInput(Unit) { detectTapGestures(onTap = { selectedId = -1; activeTool = null }) }
+                    .clickable(interactionSource = null, indication = null) { selectedId = -1; activeTool = null }
             ) {
                 if (layers.isEmpty()) {
                     Canvas(Modifier.fillMaxSize()) {
