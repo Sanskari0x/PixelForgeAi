@@ -427,17 +427,23 @@ fun PhotoLabScreen(
                                             val source = currentBitmap
                                             if (source != null) scope.launch {
                                                 status = "Generating $label mask…"
-                                                val mask = withContext(Dispatchers.Default) { subjectMasker.foregroundMask(source) }
-                                                gpuView?.let { view ->
-                                                    view.queueEvent {
-                                                        gpuRenderer?.setMaskBitmap(mask)
-                                                        gpuRenderer?.setMaskGeometry(3, .25f, .5f, .75f, .5f, activeMask.feather, label == "AI Background")
+                                                val mask = runCatching { withContext(Dispatchers.Default) { subjectMasker.foregroundMask(source) } }.getOrNull()
+                                                if (mask != null) {
+                                                    val feather = activeMask.feather
+                                                    gpuView?.let { view ->
+                                                        view.queueEvent {
+                                                            gpuRenderer?.setMaskBitmap(mask)
+                                                            gpuRenderer?.setMaskGeometry(3, .25f, .5f, .75f, .5f, feather, label == "AI Background")
+                                                        }
+                                                        view.requestRender()
                                                     }
-                                                    view.requestRender()
-                                                }
-                                                status = "$label mask ready"
+                                                    status = "$label mask ready"
+                                                } else status = "AI mask unavailable. Check the on-device model download."
                                             }
-                                        } else status = "$label mask selected"
+                                        } else {
+                                            if (label == "Brush") gpuView?.let { view -> view.queueEvent { gpuRenderer?.clearBrushMask() }; view.requestRender() }
+                                            status = "$label mask selected"
+                                        }
                                     }, label = { Text(label) })
                                 }
                             }
