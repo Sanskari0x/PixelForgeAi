@@ -83,7 +83,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     }
     val layers = remember { mutableStateListOf<StudioLayer>().apply { addAll(restored) } }
     var nextId by remember { mutableIntStateOf((restored.maxOfOrNull { it.id } ?: 0) + 1) }
-    var selectedId by remember { mutableIntStateOf(-1) }
+    var selectedId by remember { mutableIntStateOf(restored.firstOrNull()?.id ?: -1) }
     var tab by remember { mutableStateOf("Add") }
     var background by remember { mutableStateOf(Color(prefs.getLong("background", 0xFF20232B).toULong())) }
     var gradient by remember { mutableStateOf(prefs.getBoolean("gradient", false)) }
@@ -135,6 +135,9 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text("CREATE STUDIO", color = Color.Gray, fontSize = 10.sp, letterSpacing = 2.sp)
                 Text("Design workspace", color = Color.White, fontWeight = FontWeight.Bold)
+            }
+            IconButton(onClick = { tab = "Add"; textDraft = "Your headline"; showTextDialog = true }) {
+                Icon(Icons.Default.TextFields, "Quick add text", tint = StudioAccent)
             }
             IconButton(onClick = { layers.clear(); selectedId = -1 }) { Icon(Icons.Default.DeleteSweep, "Clear design", tint = Color.White) }
         }
