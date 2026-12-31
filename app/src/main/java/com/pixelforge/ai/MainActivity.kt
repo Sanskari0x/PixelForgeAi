@@ -89,7 +89,7 @@ fun PixelForgeApp() {
             }
         ) { padding ->
             when (selected) {
-                "Create" -> CreateStudioScreen(
+                "Create" -> DesignWorkspaceScreen(
                     Modifier.fillMaxSize(),
                     onBack = { selected = "Home" }
                 )
@@ -106,7 +106,7 @@ fun PixelForgeApp() {
                     Modifier.padding(padding)
                 )
 
-                "Photo Lab" -> PhotoLabScreen(Modifier.fillMaxSize())
+                "Photo Lab" -> PhotoLabScreen(Modifier.fillMaxSize(), onBack = { selected = "Home" })
 
                 else -> HomeScreen(
                     Modifier.padding(padding),
