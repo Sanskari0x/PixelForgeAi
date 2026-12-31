@@ -79,8 +79,9 @@ class PhotoLabRenderer(
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        require(lut.size == 768) { "RGB tone curve must contain 256 RGB entries (768 bytes)" }
         val buffer = ByteBuffer.allocateDirect(lut.size).put(lut).apply { position(0) }
-        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, 256, 1, 0, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, buffer)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGB8, 256, 1, 0, GLES30.GL_RGB, GLES30.GL_UNSIGNED_BYTE, buffer)
     }
 
     /** Local masked grade: exposure, contrast, highlights, shadows, temperature, tint, saturation. */
@@ -177,6 +178,7 @@ class PhotoLabRenderer(
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uCurveTexture"), 2)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uHasCurve"), if (curveTexture != 0) 1 else 0)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uHasMaskTexture"), if (maskTexture != 0) 1 else 0)
+        GLES30.glUniform3fv(GLES30.glGetUniformLocation(program, "uHslChannels[0]"), 8, hslChannels, 0)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uLocalExposure"), localAdjustments[0])
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uLocalContrast"), localAdjustments[1])
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uLocalHighlights"), localAdjustments[2])
@@ -269,6 +271,7 @@ class PhotoLabRenderer(
             out vec4 fragColor;
             uniform sampler2D uTexture;
             uniform sampler2D uMaskTexture, uCurveTexture;
+            uniform vec3 uHslChannels[8];
             uniform int uMaskType, uMaskInvert, uHasCurve, uHasMaskTexture;
             uniform vec4 uMaskGeometry;
             uniform float uMaskFeather, uWhites, uBlacks, uVibrance, uDenoise, uVignetteFeather;
@@ -315,7 +318,7 @@ class PhotoLabRenderer(
                 c += uBlacks * (1.0 - smoothstep(0.0, 0.35, l)) * 0.25;
                 float satNow = max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b);
                 c += (c - vec3(l)) * uVibrance * (1.0 - satNow) * 0.65;
-                if (uHasCurve == 1) c = vec3(texture(uCurveTexture, vec2(clamp(l, 0.0, 1.0), 0.5)).r) + (c - vec3(l));
+                if (uHasCurve == 1) c = texture(uCurveTexture, vec2(clamp(l, 0.0, 1.0), 0.5)).rgb;
                 c += uHighlights * max(l - 0.5, 0.0) * 0.35;
                 float shadowWeight = 1.0 - smoothstep(0.05, 0.55, l);
                 float highlightWeight = smoothstep(0.45, 0.95, l);
@@ -336,7 +339,12 @@ class PhotoLabRenderer(
                     c = mix(c, (c + n1 + n2) / 3.0, clamp(uDenoise, 0.0, 1.0) * 0.65);
                 }
                 float maskAlpha = 1.0;
-                if (uMaskType == 1) maskAlpha = 1.0 - smoothstep(0.0, uMaskFeather, abs(dot(vUv - uMaskGeometry.xy, normalize(uMaskGeometry.zw - uMaskGeometry.xy)) - 0.0));
+                if (uMaskType == 1) {
+                    vec2 axis = uMaskGeometry.zw - uMaskGeometry.xy;
+                    vec2 normal = normalize(vec2(-axis.y, axis.x) + vec2(1e-6));
+                    float signedDistance = dot(vUv - uMaskGeometry.xy, normal);
+                    maskAlpha = smoothstep(-uMaskFeather, uMaskFeather, signedDistance);
+                }
                 else if (uMaskType == 2) {
                     vec2 radius = max(abs(uMaskGeometry.zw - uMaskGeometry.xy), vec2(0.001));
                     float d = length((vUv - uMaskGeometry.xy) / radius);
@@ -353,19 +361,15 @@ class PhotoLabRenderer(
                 c = mix(c, local, clamp(maskAlpha, 0.0, 1.0));
                 vec3 hsv = rgb2hsv(clamp(c, 0.0, 1.0));
                 hsv.x = fract(hsv.x + uHue / 360.0);
-                float channelCenter = 0.0;
-                if (uHslChannel < 0.5) channelCenter = 0.0;
-                else if (uHslChannel < 1.5) channelCenter = 0.0833;
-                else if (uHslChannel < 2.5) channelCenter = 0.1667;
-                else if (uHslChannel < 3.5) channelCenter = 0.3333;
-                else if (uHslChannel < 4.5) channelCenter = 0.5;
-                else if (uHslChannel < 5.5) channelCenter = 0.5833;
-                else if (uHslChannel < 6.5) channelCenter = 0.75;
-                else channelCenter = 0.9167;
-                float hueDistance = abs(hsv.x - channelCenter);
-                hueDistance = min(hueDistance, 1.0 - hueDistance);
-                float channelMask = 1.0 - smoothstep(0.045, 0.12, hueDistance);
-                hsv.y *= mix(1.0, uHsl, channelMask);
+                const float centers[8] = float[8](0.0, 0.0833, 0.1667, 0.3333, 0.5, 0.5833, 0.75, 0.9167);
+                for (int i = 0; i < 8; ++i) {
+                    float hueDistance = abs(hsv.x - centers[i]);
+                    hueDistance = min(hueDistance, 1.0 - hueDistance);
+                    float channelMask = 1.0 - smoothstep(0.045, 0.12, hueDistance);
+                    hsv.x = fract(hsv.x + (uHslChannels[i].x / 360.0) * channelMask);
+                    hsv.y = clamp(hsv.y + uHslChannels[i].y * channelMask, 0.0, 1.0);
+                    hsv.z = clamp(hsv.z + uHslChannels[i].z * channelMask, 0.0, 1.0);
+                }
                 c = hsv2rgb(hsv);
                 fragColor = vec4(clamp(c, 0.0, 1.0), src.a);
             }
