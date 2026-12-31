@@ -17,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
@@ -92,6 +93,9 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     var nextId by remember { mutableIntStateOf((restored.maxOfOrNull { it.id } ?: 0) + 1) }
     var selectedId by remember { mutableIntStateOf(restored.firstOrNull()?.id ?: -1) }
     var tab by remember { mutableStateOf("Add") }
+    var canvasPreset by remember { mutableStateOf("Portrait 4:5") }
+    var showCanvasMenu by remember { mutableStateOf(false) }
+    val canvasRatio = when (canvasPreset) { "Square 1:1" -> 1f; "Story 9:16" -> 9f / 16f; "Landscape 16:9" -> 16f / 9f; "A4 Print" -> 0.707f; else -> 4f / 5f }
     var background by remember { mutableStateOf(Color(prefs.getLong("background", 0xFF20232B).toInt())) }
     var gradient by remember { mutableStateOf(prefs.getBoolean("gradient", false)) }
     var gradientText by remember { mutableStateOf(false) }
@@ -162,12 +166,20 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             IconButton(onClick = { tab = "Add"; textDraft = "Your headline"; showTextDialog = true }) {
                 Icon(Icons.Default.TextFields, "Quick add text", tint = StudioAccent)
             }
+            Box {
+                IconButton(onClick = { showCanvasMenu = true }) { Icon(Icons.Default.CropFree, "Canvas size", tint = StudioAccent) }
+                DropdownMenu(expanded = showCanvasMenu, onDismissRequest = { showCanvasMenu = false }) {
+                    listOf("Square 1:1", "Portrait 4:5", "Story 9:16", "Landscape 16:9", "A4 Print").forEach { preset ->
+                        DropdownMenuItem(text = { Text(preset) }, onClick = { canvasPreset = preset; showCanvasMenu = false })
+                    }
+                }
+            }
             IconButton(onClick = { layers.clear(); selectedId = -1 }) { Icon(Icons.Default.DeleteSweep, "Clear design", tint = Color.White) }
         }
 
         Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF08090B.toInt())).padding(12.dp), contentAlignment = Alignment.Center) {
             BoxWithConstraints(
-                Modifier.fillMaxWidth().aspectRatio(4f / 5f).clip(RoundedCornerShape(8.dp))
+                Modifier.fillMaxWidth().aspectRatio(canvasRatio).clip(RoundedCornerShape(8.dp))
                     .background(if (gradient) Brush.linearGradient(listOf(background, Color(0xFF6654A5.toInt()), Color(0xFF151B2B.toInt()))) else Brush.linearGradient(listOf(background, background)))
             ) {
                 val canvasWidth = maxWidth
@@ -175,8 +187,9 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                 val density = LocalDensity.current.density
                 layers.filter { it.kind != "Image" || it.uri != null }.forEach { layer ->
                     key(layer.id) {
+                        val layerZ = layers.indexOfFirst { it.id == layer.id }.toFloat()
                         Box(
-                            Modifier.align(Alignment.Center)
+                            Modifier.align(Alignment.Center).zIndex(layerZ)
                                 .offset(x = canvasWidth * layer.x, y = canvasHeight * layer.y)
                                 .graphicsLayer { rotationZ = layer.rotation; scaleX = layer.scale; scaleY = layer.scale }
                                 .pointerInput(layer.id, canvasWidth, canvasHeight) {
@@ -186,8 +199,8 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                                             change.consume()
                                             updateLayer(layer.id) { old ->
                                                 old.copy(
-                                                    x = (old.x + drag.x / density / canvasWidth.value).coerceIn(-0.48f, 0.48f),
-                                                    y = (old.y + drag.y / density / canvasHeight.value).coerceIn(-0.48f, 0.48f)
+                                                    x = (old.x + drag.x / density / canvasWidth.value).coerceIn(-2.5f, 2.5f),
+                                                    y = (old.y + drag.y / density / canvasHeight.value).coerceIn(-2.5f, 2.5f)
                                                 )
                                             }
                                         }
@@ -316,8 +329,14 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                             OutlinedButton(onClick = { updateLayer(active.id) { it.copy(x = 0f, y = 0f) } }) { Text("Center") }
                             OutlinedButton(onClick = { updateLayer(active.id) { it.copy(x = 0f, y = 0f, scale = 1f, rotation = 0f) } }) { Text("Reset") }
                         }
-                        Text("Drag the selected item directly on the canvas to place it.", color = Color.LightGray, fontSize = 12.sp)
-                        EditSlider("Scale", active.scale, .25f..3f) { v -> updateLayer(active.id) { it.copy(scale = v) } }
+                        Text("X / Y position (canvas centre = 0). Z order is controlled in Layers.", color = Color.LightGray, fontSize = 12.sp)
+                        EditSlider("X · Horizontal", active.x, -1.5f..1.5f) { v -> updateLayer(active.id) { it.copy(x = v) } }
+                        EditSlider("Y · Vertical", active.y, -1.5f..1.5f) { v -> updateLayer(active.id) { it.copy(y = v) } }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { updateLayer(active.id) { it.copy(x = 0f) } }) { Text("Centre X") }
+                            OutlinedButton(onClick = { updateLayer(active.id) { it.copy(y = 0f) } }) { Text("Centre Y") }
+                        }
+                        EditSlider("Scale", active.scale, .1f..5f) { v -> updateLayer(active.id) { it.copy(scale = v) } }
                         EditSlider("Rotation", active.rotation, -180f..180f) { v -> updateLayer(active.id) { it.copy(rotation = v) } }
                     } else Text("Select an item first.", color = Color.LightGray)
                 }
@@ -341,17 +360,19 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                 }
                 else -> {
                     if (layers.isEmpty()) Text("No layers yet. Add text, an image or a shape.", color = Color.LightGray)
-                    layers.forEach { layer ->
+                    Text("TOP OF STACK = FRONT · BOTTOM = BACK", color = Color.Gray, fontSize = 10.sp, letterSpacing = 1.sp)
+                    layers.toList().asReversed().forEach { layer ->
                         Row(
                             Modifier.fillMaxWidth().padding(vertical = 3.dp)
                                 .background(if (selectedId == layer.id) Color(0xFF30313A.toInt()) else Color(0xFF22242A.toInt()), RoundedCornerShape(8.dp))
                                 .clickable { selectedId = layer.id }.padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Text("#${layers.indexOfFirst { it.id == layer.id } + 1}", color = StudioAccent, fontSize = 11.sp, modifier = Modifier.width(26.dp))
                             Icon(when (layer.kind) { "Text" -> Icons.Default.TextFields; "Image" -> Icons.Default.Image; else -> Icons.Default.Category }, null, tint = StudioAccent)
                             Text(if (layer.kind == "Text") layer.text.take(18) else "${layer.kind} ${layer.id}", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
-                            IconButton(onClick = { val i = layers.indexOfFirst { it.id == layer.id }; if (i < layers.lastIndex) { val item = layers.removeAt(i); layers.add(i + 1, item) } }) { Icon(Icons.Default.ArrowUpward, "Bring forward") }
-                            IconButton(onClick = { val i = layers.indexOfFirst { it.id == layer.id }; if (i > 0) { val item = layers.removeAt(i); layers.add(i - 1, item) } }) { Icon(Icons.Default.ArrowDownward, "Send backward") }
+                            IconButton(onClick = { val i = layers.indexOfFirst { it.id == layer.id }; if (i < layers.lastIndex) { val item = layers.removeAt(i); layers.add(i + 1, item) } }) { Icon(Icons.Default.KeyboardArrowUp, "Bring to front") }
+                            IconButton(onClick = { val i = layers.indexOfFirst { it.id == layer.id }; if (i > 0) { val item = layers.removeAt(i); layers.add(i - 1, item) } }) { Icon(Icons.Default.KeyboardArrowDown, "Send to back") }
                             IconButton(onClick = { layers.removeAll { it.id == layer.id }; if (selectedId == layer.id) selectedId = -1 }) { Icon(Icons.Default.Delete, "Delete layer") }
                         }
                     }
