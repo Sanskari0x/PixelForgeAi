@@ -99,15 +99,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     var fontRefresh by remember { mutableIntStateOf(0) }
     val fontsDir = remember { java.io.File(context.filesDir, "fonts").apply { mkdirs() } }
     val installedFonts = remember(fontRefresh) { fontsDir.listFiles()?.filter { it.isFile && it.extension.lowercase() in listOf("ttf", "otf") }?.sortedBy { it.name.lowercase() } ?: emptyList() }
-    val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runCatching {
-            val name = (context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cur -> if (cur.moveToFirst()) cur.getString(0) else null } ?: "CustomFont.ttf").replace(Regex("[^A-Za-z0-9._-]"), "_")
-            val target = java.io.File(fontsDir, name)
-            context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
-            fontRefresh++
-            if (target.exists()) layersFontApply@ run { val id = selectedId; if (id >= 0) updateLayer(id) { it.copy(font = target.absolutePath) } }
-        }
-    }
+
     var textDraft by remember { mutableStateOf("Your headline") }
     var showTextDialog by remember { mutableStateOf(false) }
     val active = layers.firstOrNull { it.id == selectedId }
@@ -120,6 +112,16 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     fun updateLayer(id: Int, transform: (StudioLayer) -> StudioLayer) {
         val index = layers.indexOfFirst { it.id == id }
         if (index >= 0) layers[index] = transform(layers[index])
+    }
+
+    val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            val name = (context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cur -> if (cur.moveToFirst()) cur.getString(0) else null } ?: "CustomFont.ttf").replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val target = java.io.File(fontsDir, name)
+            context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+            fontRefresh++
+            if (target.exists()) layersFontApply@ run { val id = selectedId; if (id >= 0) updateLayer(id) { it.copy(font = target.absolutePath) } }
+        }
     }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
