@@ -7,6 +7,7 @@ import android.graphics.Canvas as AndroidCanvas
 import android.graphics.ColorMatrix as AndroidColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
+import android.net.Uri
 import android.graphics.Paint
 import android.os.Build
 import android.provider.MediaStore
@@ -51,22 +52,47 @@ private val LabMuted = Color(0xFF969AA5)
 fun PhotoLabScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val prefs = remember { context.getSharedPreferences("pixel_forge_photo_lab", 0) }
     var source by remember { mutableStateOf<Bitmap?>(null) }
-    var brightness by remember { mutableFloatStateOf(0f) }
-    var contrast by remember { mutableFloatStateOf(1f) }
-    var saturation by remember { mutableFloatStateOf(1f) }
-    var warmth by remember { mutableFloatStateOf(0f) }
-    var tint by remember { mutableFloatStateOf(0f) }
-    var highlights by remember { mutableFloatStateOf(0f) }
-    var shadows by remember { mutableFloatStateOf(0f) }
-    var blur by remember { mutableFloatStateOf(0f) }
-    var filterName by remember { mutableStateOf("Original") }
-    var filterIntensity by remember { mutableFloatStateOf(0.65f) }
-    var rotation by remember { mutableIntStateOf(0) }
-    var flipped by remember { mutableStateOf(false) }
-    var squareCrop by remember { mutableStateOf(false) }
+    var sourceUri by remember { mutableStateOf(prefs.getString("sourceUri", null)?.let(Uri::parse)) }
+    var brightness by remember { mutableFloatStateOf(prefs.getFloat("brightness", 0f)) }
+    var contrast by remember { mutableFloatStateOf(prefs.getFloat("contrast", 1f)) }
+    var saturation by remember { mutableFloatStateOf(prefs.getFloat("saturation", 1f)) }
+    var warmth by remember { mutableFloatStateOf(prefs.getFloat("warmth", 0f)) }
+    var tint by remember { mutableFloatStateOf(prefs.getFloat("tint", 0f)) }
+    var highlights by remember { mutableFloatStateOf(prefs.getFloat("highlights", 0f)) }
+    var shadows by remember { mutableFloatStateOf(prefs.getFloat("shadows", 0f)) }
+    var blur by remember { mutableFloatStateOf(prefs.getFloat("blur", 0f)) }
+    var filterName by remember { mutableStateOf(prefs.getString("filterName", "Original") ?: "Original") }
+    var filterIntensity by remember { mutableFloatStateOf(prefs.getFloat("filterIntensity", 0.65f)) }
+    var rotation by remember { mutableIntStateOf(prefs.getInt("rotation", 0)) }
+    var flipped by remember { mutableStateOf(prefs.getBoolean("flipped", false)) }
+    var squareCrop by remember { mutableStateOf(prefs.getBoolean("squareCrop", false)) }
     var status by remember { mutableStateOf("Choose a photo to start editing") }
     var saving by remember { mutableStateOf(false) }
+
+
+    // Reopen the last selected image and restore all non-destructive edit settings.
+    LaunchedEffect(sourceUri) {
+        val uri = sourceUri ?: return@LaunchedEffect
+        if (source == null) {
+            source = withContext(Dispatchers.IO) {
+                runCatching { context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } }.getOrNull()
+            }
+            status = if (source != null) "Restored previous edit" else "Could not reopen previous photo"
+        }
+    }
+    LaunchedEffect(sourceUri, brightness, contrast, saturation, warmth, tint, highlights, shadows, blur, filterName, filterIntensity, rotation, flipped, squareCrop) {
+        prefs.edit()
+            .putString("sourceUri", sourceUri?.toString())
+            .putFloat("brightness", brightness).putFloat("contrast", contrast)
+            .putFloat("saturation", saturation).putFloat("warmth", warmth)
+            .putFloat("tint", tint).putFloat("highlights", highlights)
+            .putFloat("shadows", shadows).putFloat("blur", blur)
+            .putString("filterName", filterName).putFloat("filterIntensity", filterIntensity)
+            .putInt("rotation", rotation).putBoolean("flipped", flipped)
+            .putBoolean("squareCrop", squareCrop).apply()
+    }
 
     val picker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
