@@ -1,28 +1,24 @@
-# PixelForge AI — Android starter project
+# PixelForge AI — Advanced Android starter
 
-This is an Android Studio starter scaffold for the proposed PixelForge AI app.
-
-## Included in this starter
-- Native Kotlin + Jetpack Compose project structure
-- Dark, iOS-inspired visual direction
-- Home screen with design format shortcuts
-- Editor shell with canvas preview and tool tabs
-- Typography, images, elements, and layers panel entry points
-- Android minimum SDK 29 (Android 10)
-
-## Important
-This is a UI starter scaffold, not the finished Photoshop/Canva-equivalent editor.
-The following still need implementation and testing:
-- Real editable layer model, transforms, selection, gestures, and compositing
-- Image import, crop, masks, blend modes, and export pipeline
-- Typography controls and TTF/OTF font import/download with license metadata
-- Color grading and adjustment layers
-- Custom canvas sizes, print DPI, bleed, and PDF export
-- Local AI model integration, model downloads, device compatibility, and inference
-- Persistence, autosave, undo/redo, and performance profiling
+A modular Kotlin + Jetpack Compose Android project with two entry workspaces: Photo Editor and Design Studio.
 
 ## Build
-Open this folder in Android Studio (recent stable version), allow Gradle sync, then:
-- Build > Build Bundle(s) / APK(s) > Build APK(s)
+- Android Gradle Plugin 8.7.3
+- Kotlin 2.0.21
+- JDK 17
+- compileSdk 35, minSdk 29
+- Open in Android Studio, sync Gradle, then Build > Build APK(s).
+- GitHub Actions builds a debug APK on push or manual dispatch.
 
-A local Android SDK and compatible JDK are required. The APK has not been compiled in this environment.
+## Implemented in this starter
+- Two distinct Photo Editor and Design Studio entry points
+- Dark purple UI, adaptive launcher icon, top tool dropdown
+- Gallery image selection through Android Photo Picker (no broad photo permission request)
+- Canvas preview with brightness, contrast and saturation preview controls
+- Gradient or solid canvas background
+- Brush overlay, simple paint-over mask overlay, text heading
+- PNG export to Pictures/PixelForge AI through MediaStore, or a user-selected folder via Android's system folder picker
+- JDK 17 CI workflow
+
+## Not yet implemented
+This is an advanced functional starter, not a finished Photoshop replacement. Non-destructive multi-layer editing, precise masks/eraser compositing, crop/transform, curves/HSL/LUT, font import, brush presets, project-file persistence, PDF/JPEG export, and on-device AI models still need dedicated engine work. The current mask is an overlay brush, not an image segmentation mask. The UI explicitly labels these limitations rather than pretending those tools work.
