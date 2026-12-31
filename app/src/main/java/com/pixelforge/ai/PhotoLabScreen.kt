@@ -15,6 +15,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -37,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.statusBarsPadding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -71,6 +78,10 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
     var shadowGrade by remember { mutableFloatStateOf(prefs.getFloat("shadowGrade", 0f)) }
     var midtoneGrade by remember { mutableFloatStateOf(prefs.getFloat("midtoneGrade", 0f)) }
     var highlightGrade by remember { mutableFloatStateOf(prefs.getFloat("highlightGrade", 0f)) }
+    var shadowWheel by remember { mutableStateOf(Color(0xFF526BFF.toInt())) }
+    var midtoneWheel by remember { mutableStateOf(Color(0xFF8B70C8.toInt())) }
+    var highlightWheel by remember { mutableStateOf(Color(0xFFFFC66D.toInt())) }
+    val hslChannels = remember { mutableStateListOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f) }
     var filterName by remember { mutableStateOf(prefs.getString("filterName", "Original") ?: "Original") }
     var filterIntensity by remember { mutableFloatStateOf(prefs.getFloat("filterIntensity", 0.65f)) }
     var rotation by remember { mutableIntStateOf(prefs.getInt("rotation", 0)) }
@@ -134,7 +145,7 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    val previewMatrix = remember(brightness, contrast, saturation, warmth, tint, highlights, shadows, hue, hslSaturation, luminance, shadowGrade, midtoneGrade, highlightGrade, filterName, filterIntensity) {
+    val previewMatrix = remember(brightness, contrast, saturation, warmth, tint, highlights, shadows, hue, hslSaturation, luminance, shadowGrade, midtoneGrade, highlightGrade, shadowWheel, midtoneWheel, highlightWheel, hslChannels.toList(), filterName, filterIntensity) {
         val c = contrast
         val s = saturation * hslSaturation
         val b = brightness * 255f + luminance * 100f
@@ -143,10 +154,16 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
         val preset = when(filterName) { "Vivid" -> 1.22f; "Matte" -> .82f; "Fade" -> .92f; "Mono" -> 0f; "Cool" -> 1f; "Golden" -> 1.08f; else -> 1f }
         val cc = c * (1f + (preset - 1f) * filterIntensity)
         val mono = filterName == "Mono"
+        val channelR = (hslChannels[0] + hslChannels[1] * .7f + hslChannels[2] * .3f + hslChannels[7] * .4f) * 22f
+        val channelG = (hslChannels[2] * .3f + hslChannels[3] + hslChannels[4] * .5f) * 22f
+        val channelB = (hslChannels[4] * .5f + hslChannels[5] + hslChannels[6] * .7f + hslChannels[7] * .4f) * 22f
+        val gradeR = shadowWheel.red * shadowGrade * 28f + midtoneWheel.red * midtoneGrade * 28f + highlightWheel.red * highlightGrade * 28f
+        val gradeG = shadowWheel.green * shadowGrade * 28f + midtoneWheel.green * midtoneGrade * 28f + highlightWheel.green * highlightGrade * 28f
+        val gradeB = shadowWheel.blue * shadowGrade * 28f + midtoneWheel.blue * midtoneGrade * 28f + highlightWheel.blue * highlightGrade * 28f
         val base = AndroidColorMatrix(floatArrayOf(
-            if (mono) cc * .213f else cc * (0.213f + 0.787f * s), if (mono) cc * .715f else cc * (0.715f - 0.715f * s), if (mono) cc * .072f else cc * (0.072f - 0.072f * s), 0f, b + w + highlights * 18f + grade * 18f,
-            if (mono) cc * .213f else cc * (0.213f - 0.213f * s), if (mono) cc * .715f else cc * (0.715f + 0.285f * s), if (mono) cc * .072f else cc * (0.072f - 0.072f * s), 0f, b + shadows * 18f + grade * 5f,
-            if (mono) cc * .213f else cc * (0.213f - 0.213f * s), if (mono) cc * .715f else cc * (0.715f - 0.715f * s), if (mono) cc * .072f else cc * (0.072f + 0.928f * s), 0f, b - w - grade * 18f,
+            if (mono) cc * .213f else cc * (0.213f + 0.787f * s), if (mono) cc * .715f else cc * (0.715f - 0.715f * s), if (mono) cc * .072f else cc * (0.072f - 0.072f * s), 0f, b + w + highlights * 18f + grade * 18f + channelR + gradeR,
+            if (mono) cc * .213f else cc * (0.213f - 0.213f * s), if (mono) cc * .715f else cc * (0.715f + 0.285f * s), if (mono) cc * .072f else cc * (0.072f - 0.072f * s), 0f, b + shadows * 18f + grade * 5f + channelG + gradeG,
+            if (mono) cc * .213f else cc * (0.213f - 0.213f * s), if (mono) cc * .715f else cc * (0.715f - 0.715f * s), if (mono) cc * .072f else cc * (0.072f + 0.928f * s), 0f, b - w - grade * 18f + channelB + gradeB,
             0f, 0f, 0f, 1f, 0f
         ))
         val hueMatrix = AndroidColorMatrix().apply { setRotate(0, hue) }
@@ -159,7 +176,7 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
 
     Column(modifier.fillMaxSize().background(LabInk)) {
         Row(
-            Modifier.fillMaxWidth().background(LabPanel).padding(horizontal = 10.dp, vertical = 4.dp),
+            Modifier.fillMaxWidth().statusBarsPadding().background(LabPanel).padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
@@ -237,7 +254,7 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
         }
 
         Column(
-            Modifier.fillMaxWidth().heightIn(min = 172.dp, max = 260.dp)
+            Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 188.dp)
                 .background(LabPanel).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
             when (activeTool) {
