@@ -1,5 +1,7 @@
 package com.pixelforge.ai
 
+import kotlin.math.roundToInt
+
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -462,5 +464,3 @@ private fun exportPhoto(
         "Export error: ${e.localizedMessage ?: "unknown error"}"
     }
 }
-
-import kotlin.math.roundToInt
