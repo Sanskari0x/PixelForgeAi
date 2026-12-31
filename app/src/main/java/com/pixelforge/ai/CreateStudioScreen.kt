@@ -100,6 +100,30 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     var nextId by remember { mutableIntStateOf((restored.maxOfOrNull { it.id } ?: 0) + 1) }
     var selectedId by remember { mutableIntStateOf(restored.firstOrNull()?.id ?: -1) }
     var tab by remember { mutableStateOf("Add") }
+    var activeTool by remember { mutableStateOf<String?>(null) }
+    val undoStack = remember { mutableStateListOf<List<StudioLayer>>() }
+    val redoStack = remember { mutableStateListOf<List<StudioLayer>>() }
+    fun saveHistory() {
+        undoStack.add(layers.toList())
+        if (undoStack.size > 40) undoStack.removeAt(0)
+        redoStack.clear()
+    }
+    fun undoEdit() {
+        if (undoStack.isNotEmpty()) {
+            redoStack.add(layers.toList())
+            val previous = undoStack.removeAt(undoStack.lastIndex)
+            layers.clear(); layers.addAll(previous)
+            selectedId = previous.firstOrNull()?.id ?: -1
+        }
+    }
+    fun redoEdit() {
+        if (redoStack.isNotEmpty()) {
+            undoStack.add(layers.toList())
+            val next = redoStack.removeAt(redoStack.lastIndex)
+            layers.clear(); layers.addAll(next)
+            selectedId = next.firstOrNull()?.id ?: -1
+        }
+    }
     var canvasPreset by remember { mutableStateOf("Portrait 4:5") }
     var showCanvasMenu by remember { mutableStateOf(false) }
     val canvasRatio = when (canvasPreset) { "Square 1:1" -> 1f; "Story 9:16" -> 9f / 16f; "Landscape 16:9" -> 16f / 9f; "A4 Print" -> 0.707f; else -> 4f / 5f }
@@ -139,13 +163,17 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     }
 
     fun addLayer(layer: StudioLayer) {
+        saveHistory()
         layers.add(layer)
         selectedId = layer.id
         nextId = maxOf(nextId, layer.id + 1)
     }
     fun updateLayer(id: Int, transform: (StudioLayer) -> StudioLayer) {
         val index = layers.indexOfFirst { it.id == id }
-        if (index >= 0) layers[index] = transform(layers[index])
+        if (index >= 0) {
+            val changed = transform(layers[index])
+            if (changed != layers[index]) { saveHistory(); layers[index] = changed }
+        }
     }
 
     val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -193,24 +221,23 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                 Text("CREATE STUDIO", color = Color.Gray, fontSize = 10.sp, letterSpacing = 2.sp)
                 Text("Design workspace", color = Color.White, fontWeight = FontWeight.Bold)
             }
-            IconButton(onClick = { tab = "Add"; textDraft = "Your headline"; showTextDialog = true }) {
-                Icon(Icons.Default.TextFields, "Quick add text", tint = StudioAccent)
-            }
+            IconButton(onClick = { undoEdit() }, enabled = undoStack.isNotEmpty()) { Icon(Icons.Default.Undo, "Undo", tint = if (undoStack.isNotEmpty()) Color.White else Color.Gray) }
+            IconButton(onClick = { redoEdit() }, enabled = redoStack.isNotEmpty()) { Icon(Icons.Default.Redo, "Redo", tint = if (redoStack.isNotEmpty()) Color.White else Color.Gray) }
             Box {
-                IconButton(onClick = { showCanvasMenu = true }) { Icon(Icons.Default.CropFree, "Canvas size", tint = StudioAccent) }
+                IconButton(onClick = { showCanvasMenu = true }) { Icon(Icons.Default.FitScreen, "Zoom to fit", tint = StudioAccent) }
                 DropdownMenu(expanded = showCanvasMenu, onDismissRequest = { showCanvasMenu = false }) {
                     listOf("Square 1:1", "Portrait 4:5", "Story 9:16", "Landscape 16:9", "A4 Print").forEach { preset ->
                         DropdownMenuItem(text = { Text(preset) }, onClick = { canvasPreset = preset; showCanvasMenu = false })
                     }
                 }
             }
-            IconButton(onClick = { layers.clear(); selectedId = -1 }) { Icon(Icons.Default.DeleteSweep, "Clear design", tint = Color.White) }
+            Button(onClick = { tab = "Export"; activeTool = "Export" }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB8A9FF.toInt()), contentColor = Color(0xFF17151F.toInt())), contentPadding = PaddingValues(horizontal = 15.dp, vertical = 7.dp)) { Text("Export", fontWeight = FontWeight.Bold) }
         }
 
         Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF0E0E10.toInt())).padding(12.dp), contentAlignment = Alignment.Center) {
             BoxWithConstraints(
                 Modifier.fillMaxWidth().aspectRatio(canvasRatio).shadow(18.dp, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))
-                    .background(if (layers.isEmpty()) Brush.linearGradient(listOf(Color(0xFFE8E8EA.toInt()), Color(0xFFD5D5D8.toInt()))) else if (gradient) Brush.linearGradient(listOf(gradientStart, gradientEnd)) else Brush.linearGradient(listOf(background, background)))
+                     .background(if (gradient) Brush.linearGradient(listOf(gradientStart, gradientEnd)) else Brush.linearGradient(listOf(background, background)))
             ) {
                 if (layers.isEmpty()) {
                     Canvas(Modifier.fillMaxSize()) {
@@ -218,7 +245,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                         val rows = (size.height / cell).toInt() + 1
                         val cols = (size.width / cell).toInt() + 1
                         for (row in 0..rows) for (col in 0..cols) {
-                            if ((row + col) % 2 == 0) drawRect(Color(0xFFD5D5D8.toInt()), androidx.compose.ui.geometry.Offset(col * cell, row * cell), androidx.compose.ui.geometry.Size(cell, cell))
+                            drawRect(if ((row + col) % 2 == 0) Color(0xFF232329.toInt()) else Color(0xFF18181C.toInt()), androidx.compose.ui.geometry.Offset(col * cell, row * cell), androidx.compose.ui.geometry.Size(cell, cell))
                         }
                     }
                 }
@@ -297,21 +324,44 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             }
         }
 
-        // Tool categories stay visible; each category opens one focused, labelled panel.
-        Row(
-            Modifier.fillMaxWidth().background(StudioPanel).horizontalScroll(rememberScrollState()).padding(vertical = 3.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            listOf("Add", "Text", "Arrange", "Style", "Layers").forEach { name ->
+        if (active != null) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)
+                .clip(RoundedCornerShape(18.dp)).background(Color(0xFF222229.toInt()))
+                .border(1.dp, Color(0xFF32323C.toInt()), RoundedCornerShape(18.dp))
+                .horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                val actions = when (active.kind) {
+                    "Image" -> listOf("Adjust", "AI Cutout", "Masking", "Filters", "Crop", "Opacity", "Delete")
+                    "Text" -> listOf("Edit Text", "Font", "Color", "Spacing", "Shadow", "Align", "Delete")
+                    else -> listOf("Fill Color", "Gradient", "Border", "Radius", "Opacity", "Delete")
+                }
+                actions.forEach { action ->
+                    TextButton(onClick = {
+                        activeTool = action
+                        when (action) {
+                            "Edit Text", "Font", "Spacing", "Shadow", "Align" -> tab = "Text"
+                            "Fill Color", "Gradient", "Color", "Border", "Radius", "Opacity" -> tab = "Style"
+                            "Adjust", "AI Cutout", "Masking", "Filters", "Crop" -> tab = "Grade"
+                            "Delete" -> { saveHistory(); layers.removeAll { it.id == active.id }; selectedId = -1; activeTool = null }
+                        }
+                    }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) {
+                        Text(action, color = if (action == "Delete") Color(0xFFFF8585.toInt()) else StudioAccent, fontSize = 11.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().background(StudioPanel).horizontalScroll(rememberScrollState()).padding(vertical = 3.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly) {
+            listOf("Add", "Text", "Canvas", "Grade", "Layers").forEach { name ->
                 val icon = when (name) {
                     "Add" -> Icons.Default.AddCircleOutline
                     "Text" -> Icons.Default.TextFields
-                    "Arrange" -> Icons.Default.OpenWith
-                    "Style" -> Icons.Default.Palette
+                    "Canvas" -> Icons.Default.CropFree
+                    "Grade" -> Icons.Default.Tune
                     else -> Icons.Default.Layers
                 }
                 Column(
-                    Modifier.width(74.dp).clip(RoundedCornerShape(12.dp)).background(if (tab == name) Color(0xFF30313A.toInt()) else Color.Transparent).clickable { tab = name }.padding(vertical = 8.dp, horizontal = 5.dp),
+                    Modifier.width(66.dp).clip(RoundedCornerShape(12.dp)).background(if (tab == name) Color(0xFF30313A.toInt()) else Color.Transparent).clickable { tab = if (name == "Canvas") "Canvas" else name; activeTool = null; if (name == "Canvas") showCanvasMenu = true }.padding(vertical = 7.dp, horizontal = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(icon, null, tint = if (tab == name) StudioAccent else Color.LightGray)
@@ -321,8 +371,9 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         }
 
         Column(
-            Modifier.fillMaxWidth().heightIn(min = 96.dp, max = 100.dp)
-                .background(StudioPanel).verticalScroll(rememberScrollState()).padding(12.dp)
+            Modifier.fillMaxWidth().heightIn(min = 0.dp, max = 164.dp).padding(horizontal = 9.dp, vertical = 4.dp)
+                .clip(RoundedCornerShape(20.dp)).background(Color(0xFF1C1C22.toInt()))
+                .verticalScroll(rememberScrollState()).padding(12.dp)
         ) {
             when (tab) {
                 "Add" -> {
@@ -385,6 +436,20 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                         EditSlider("Letter spacing", active.letter, -2f..12f) { v -> updateLayer(active.id) { it.copy(letter = v) } }
                         Row { listOf("Left", "Center", "Right").forEach { alignment -> TextButton(onClick = { updateLayer(active.id) { it.copy(align = alignment) } }) { Text(alignment) } } }
                     } else Text("Tap a text item on the canvas or in Layers to edit its font and content.", color = Color.LightGray)
+                }
+                "Canvas" -> {
+                    Text("CANVAS SIZE", color = Color.Gray, fontSize = 10.sp)
+                    listOf("Square 1:1", "Portrait 4:5", "Story 9:16", "Landscape 16:9", "A4 Print").forEach { preset ->
+                        TextButton(onClick = { canvasPreset = preset }) { Text(preset, color = if (canvasPreset == preset) StudioAccent else Color.White) }
+                    }
+                }
+                "Grade" -> {
+                    Text("PHOTO ADJUSTMENTS", color = Color.Gray, fontSize = 10.sp)
+                    Text("Select a photo layer to access its adjustment and masking tools.", color = Color.LightGray, fontSize = 12.sp)
+                }
+                "Export" -> {
+                    Text("EXPORT DESIGN", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("Export controls are available from the export workflow.", color = Color.LightGray, fontSize = 12.sp)
                 }
                 "Arrange" -> {
                     if (active != null) {
