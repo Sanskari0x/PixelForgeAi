@@ -109,9 +109,21 @@ fun PhotoLabScreen(
         ) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = Color.White) }
             Text("Edit photo", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            IconButton(onClick = { before = !before }) {
-                Icon(Icons.Default.Compare, "Before and after", tint = if (before) PhotoAccent else Color.White)
-            }
+            IconButton(onClick = {
+                exposure = 0f; contrast = 1f; highlights = 0f; shadows = 0f
+                temperature = 0f; tint = 0f; saturation = 1f; detail = 0f; hue = 0f; hsl = 1f
+                status = "Adjustments reset"
+            }) { Icon(Icons.Default.Undo, "Reset adjustments", tint = Color.White) }
+            Box(
+                Modifier.size(44.dp).pointerInput(Unit) {
+                    detectTapGestures(onPress = {
+                        before = true
+                        tryAwaitRelease()
+                        before = false
+                    })
+                },
+                contentAlignment = Alignment.Center
+            ) { Icon(Icons.Default.Compare, "Hold for before", tint = if (before) PhotoAccent else Color.White) }
             TextButton(onClick = { currentUri?.let(onSendToPoster) }, enabled = currentUri != null) {
                 Text("+ Poster", color = PhotoAccent, maxLines = 1)
             }
