@@ -99,6 +99,13 @@ fun PhotoLabScreen(
     var vignetteFeather by remember { mutableFloatStateOf(.5f) }
     var activeMask by remember { mutableStateOf(AdjustmentMaskLayer(1L, AdjustmentMaskLayer.Kind.LINEAR)) }
     var maskEnabled by remember { mutableStateOf(false) }
+    var localExposure by remember { mutableFloatStateOf(0f) }
+    var localContrast by remember { mutableFloatStateOf(0f) }
+    var localHighlights by remember { mutableFloatStateOf(0f) }
+    var localShadows by remember { mutableFloatStateOf(0f) }
+    var localTemperature by remember { mutableFloatStateOf(0f) }
+    var localTint by remember { mutableFloatStateOf(0f) }
+    var localSaturation by remember { mutableFloatStateOf(0f) }
     var curvePoints by remember { mutableStateOf(ToneCurve5Point.identity()) }
     var shadowGrade by remember { mutableStateOf(Color(0xFF808080)) }
     var midtoneGrade by remember { mutableStateOf(Color(0xFF808080)) }
@@ -252,12 +259,20 @@ fun PhotoLabScreen(
                         gpuView?.let { view ->
                             view.queueEvent {
                                 gpuRenderer?.setProControls(floatArrayOf(whites, blacks, vibrance, denoise, vignetteFeather, activeMask.feather,
-                                    when (activeMask.kind) { AdjustmentMaskLayer.Kind.LINEAR -> 1f; AdjustmentMaskLayer.Kind.RADIAL -> 2f; AdjustmentMaskLayer.Kind.BRUSH, AdjustmentMaskLayer.Kind.AI_SUBJECT, AdjustmentMaskLayer.Kind.AI_BACKGROUND -> 3f; else -> 0f },
+                                    if (!maskEnabled) 0f else when (activeMask.kind) { AdjustmentMaskLayer.Kind.LINEAR -> 1f; AdjustmentMaskLayer.Kind.RADIAL -> 2f; AdjustmentMaskLayer.Kind.BRUSH, AdjustmentMaskLayer.Kind.AI_SUBJECT, AdjustmentMaskLayer.Kind.AI_BACKGROUND -> 3f; else -> 0f },
                                     if (activeMask.invert) 1f else 0f, 1f, 0f, 0f))
                                 gpuRenderer?.setMaskGeometry(
-                                    when (activeMask.kind) { AdjustmentMaskLayer.Kind.LINEAR -> 1; AdjustmentMaskLayer.Kind.RADIAL -> 2; AdjustmentMaskLayer.Kind.BRUSH, AdjustmentMaskLayer.Kind.AI_SUBJECT, AdjustmentMaskLayer.Kind.AI_BACKGROUND -> 3; else -> 0 },
+                                    if (!maskEnabled) 0 else when (activeMask.kind) { AdjustmentMaskLayer.Kind.LINEAR -> 1; AdjustmentMaskLayer.Kind.RADIAL -> 2; AdjustmentMaskLayer.Kind.BRUSH, AdjustmentMaskLayer.Kind.AI_SUBJECT, AdjustmentMaskLayer.Kind.AI_BACKGROUND -> 3; else -> 0 },
                                     activeMask.start.x, activeMask.start.y, activeMask.end.x, activeMask.end.y, activeMask.feather, activeMask.invert
                                 )
+                            }
+                            view.requestRender()
+                        }
+                    }
+                    LaunchedEffect(gpuView, localExposure, localContrast, localHighlights, localShadows, localTemperature, localTint, localSaturation) {
+                        gpuView?.let { view ->
+                            view.queueEvent {
+                                gpuRenderer?.setLocalAdjustments(floatArrayOf(localExposure, localContrast, localHighlights, localShadows, localTemperature, localTint, localSaturation))
                             }
                             view.requestRender()
                         }
@@ -447,6 +462,18 @@ fun PhotoLabScreen(
                                     }, label = { Text(label) })
                                 }
                             }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Enable local mask", color = Color.White, modifier = Modifier.weight(1f))
+                                Switch(checked = maskEnabled, onCheckedChange = { maskEnabled = it })
+                            }
+                            Text("LOCAL ADJUSTMENTS", color = PhotoMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            PhotoRuler("Local exposure", localExposure, -2f..2f) { localExposure = it }
+                            PhotoRuler("Local contrast", localContrast, -1f..1f) { localContrast = it }
+                            PhotoRuler("Local highlights", localHighlights, -1f..1f) { localHighlights = it }
+                            PhotoRuler("Local shadows", localShadows, -1f..1f) { localShadows = it }
+                            PhotoRuler("Local temperature", localTemperature, -.4f.. .4f) { localTemperature = it }
+                            PhotoRuler("Local tint", localTint, -.4f.. .4f) { localTint = it }
+                            PhotoRuler("Local saturation", localSaturation, -1f..1f) { localSaturation = it }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Mask invert", color = Color.White, modifier = Modifier.weight(1f))
                                 Switch(checked = activeMask.invert, onCheckedChange = { activeMask = activeMask.copy(invert = it) })
