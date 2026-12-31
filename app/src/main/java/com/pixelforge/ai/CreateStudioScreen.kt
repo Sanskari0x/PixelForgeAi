@@ -221,7 +221,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     else -> Icons.Default.Layers
                 }
                 Column(
-                    Modifier.width(66.dp).clickable { tab = name }.padding(5.dp),
+                    Modifier.width(74.dp).clip(RoundedCornerShape(12.dp)).background(if (tab == name) Color(0xFF30313A) else Color.Transparent).clickable { tab = name }.padding(vertical = 8.dp, horizontal = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(icon, null, tint = if (tab == name) StudioAccent else Color.LightGray)
@@ -231,7 +231,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         }
 
         Column(
-            Modifier.fillMaxWidth().heightIn(min = 190.dp, max = 300.dp)
+            Modifier.fillMaxWidth().heightIn(min = 205.dp, max = 340.dp)
                 .background(StudioPanel).verticalScroll(rememberScrollState()).padding(12.dp)
         ) {
             when (tab) {
