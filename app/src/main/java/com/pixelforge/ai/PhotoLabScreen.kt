@@ -462,3 +462,5 @@ private fun exportPhoto(
         "Export error: ${e.localizedMessage ?: "unknown error"}"
     }
 }
+
+import kotlin.math.roundToInt
