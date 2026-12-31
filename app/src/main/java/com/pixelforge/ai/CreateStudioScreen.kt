@@ -318,9 +318,21 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                         }
                     }
                     Text("SHAPES", color = Color.Gray, fontSize = 10.sp)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Rectangle", "Circle", "Pill", "Diamond").forEach { shape ->
-                            OutlinedButton(onClick = { addLayer(StudioLayer(nextId, "Shape", shape = shape)) }) { Text(shape) }
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+                        items(listOf("Rectangle", "Circle", "Pill", "Diamond", "Star", "Line")) { shape ->
+                            val shapeIcon = when (shape) {
+                                "Circle" -> Icons.Default.Circle
+                                "Pill" -> Icons.Default.Crop169
+                                "Diamond" -> Icons.Default.Diamond
+                                "Star" -> Icons.Default.Star
+                                "Line" -> Icons.Default.Remove
+                                else -> Icons.Default.CropSquare
+                            }
+                            FilledTonalButton(onClick = { addLayer(StudioLayer(nextId, "Shape", shape = shape)) }, contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp)) {
+                                Icon(shapeIcon, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(shape, fontSize = 10.sp)
+                            }
                         }
                     }
                 }
