@@ -73,7 +73,7 @@ private data class StudioLayer(
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
+fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initialImageUri: Uri? = null, onInitialImageConsumed: () -> Unit = {}) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("pixel_forge_studio", 0) }
     val restored = remember {
@@ -193,6 +193,13 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             addLayer(StudioLayer(nextId, "Image", uri = uri))
+        }
+    }
+
+    LaunchedEffect(initialImageUri) {
+        initialImageUri?.let { uri ->
+            addLayer(StudioLayer(nextId, "Image", uri = uri))
+            onInitialImageConsumed()
         }
     }
 
