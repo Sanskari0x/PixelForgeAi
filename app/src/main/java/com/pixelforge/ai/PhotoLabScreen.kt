@@ -163,12 +163,16 @@ fun PhotoLabScreen(
                     },
                     update = { view -> gpuView = view }
                 )
-                LaunchedEffect(gpuView, currentBitmap, exposure, contrast, highlights, shadows, temperature, tint, saturation, detail, hue, hsl, before) {
+                LaunchedEffect(gpuView, currentBitmap) {
+                    gpuView?.let { view ->
+                        view.queueEvent { gpuRenderer?.setBitmap(currentBitmap) }
+                        view.requestRender()
+                    }
+                }
+                LaunchedEffect(gpuView, exposure, contrast, highlights, shadows, temperature, tint, saturation, detail, hue, hsl, before) {
                     gpuView?.let { view ->
                         view.queueEvent {
-                            val renderer = gpuRenderer
-                            renderer?.setBitmap(currentBitmap)
-                            renderer?.setParameters(
+                            gpuRenderer?.setParameters(
                                 if (before) 0f else exposure, if (before) 1f else contrast,
                                 if (before) 0f else highlights, if (before) 0f else shadows,
                                 if (before) 0f else temperature, if (before) 0f else tint,
