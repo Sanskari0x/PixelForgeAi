@@ -65,6 +65,12 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
     var highlights by remember { mutableFloatStateOf(prefs.getFloat("highlights", 0f)) }
     var shadows by remember { mutableFloatStateOf(prefs.getFloat("shadows", 0f)) }
     var blur by remember { mutableFloatStateOf(prefs.getFloat("blur", 0f)) }
+    var hue by remember { mutableFloatStateOf(prefs.getFloat("hue", 0f)) }
+    var hslSaturation by remember { mutableFloatStateOf(prefs.getFloat("hslSaturation", 1f)) }
+    var luminance by remember { mutableFloatStateOf(prefs.getFloat("luminance", 0f)) }
+    var shadowGrade by remember { mutableFloatStateOf(prefs.getFloat("shadowGrade", 0f)) }
+    var midtoneGrade by remember { mutableFloatStateOf(prefs.getFloat("midtoneGrade", 0f)) }
+    var highlightGrade by remember { mutableFloatStateOf(prefs.getFloat("highlightGrade", 0f)) }
     var filterName by remember { mutableStateOf(prefs.getString("filterName", "Original") ?: "Original") }
     var filterIntensity by remember { mutableFloatStateOf(prefs.getFloat("filterIntensity", 0.65f)) }
     var rotation by remember { mutableIntStateOf(prefs.getInt("rotation", 0)) }
@@ -84,13 +90,15 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
             status = if (source != null) "Restored previous edit" else "Could not reopen previous photo"
         }
     }
-    LaunchedEffect(sourceUri, brightness, contrast, saturation, warmth, tint, highlights, shadows, blur, filterName, filterIntensity, rotation, flipped, squareCrop) {
+    LaunchedEffect(sourceUri, brightness, contrast, saturation, warmth, tint, highlights, shadows, blur, hue, hslSaturation, luminance, shadowGrade, midtoneGrade, highlightGrade, filterName, filterIntensity, rotation, flipped, squareCrop) {
         prefs.edit()
             .putString("sourceUri", sourceUri?.toString())
             .putFloat("brightness", brightness).putFloat("contrast", contrast)
             .putFloat("saturation", saturation).putFloat("warmth", warmth)
             .putFloat("tint", tint).putFloat("highlights", highlights)
             .putFloat("shadows", shadows).putFloat("blur", blur)
+.putFloat("hue", hue).putFloat("hslSaturation", hslSaturation).putFloat("luminance", luminance)
+            .putFloat("shadowGrade", shadowGrade).putFloat("midtoneGrade", midtoneGrade).putFloat("highlightGrade", highlightGrade)
             .putString("filterName", filterName).putFloat("filterIntensity", filterIntensity)
             .putInt("rotation", rotation).putBoolean("flipped", flipped)
             .putBoolean("squareCrop", squareCrop).apply()
@@ -126,20 +134,24 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    val previewMatrix = remember(brightness, contrast, saturation, warmth, tint, highlights, shadows, filterName, filterIntensity) {
+    val previewMatrix = remember(brightness, contrast, saturation, warmth, tint, highlights, shadows, hue, hslSaturation, luminance, shadowGrade, midtoneGrade, highlightGrade, filterName, filterIntensity) {
         val c = contrast
-        val s = saturation
-        val b = brightness * 255f
+        val s = saturation * hslSaturation
+        val b = brightness * 255f + luminance * 100f
         val w = warmth * 24f + tint * 12f
+        val grade = shadowGrade * 0.28f + midtoneGrade * 0.48f + highlightGrade * 0.24f
         val preset = when(filterName) { "Vivid" -> 1.22f; "Matte" -> .82f; "Fade" -> .92f; "Mono" -> 0f; "Cool" -> 1f; "Golden" -> 1.08f; else -> 1f }
         val cc = c * (1f + (preset - 1f) * filterIntensity)
         val mono = filterName == "Mono"
-        floatArrayOf(
-            if (mono) cc * .213f else cc * (0.213f + 0.787f * s), if (mono) cc * .715f else cc * (0.715f - 0.715f * s), if (mono) cc * .072f else cc * (0.072f - 0.072f * s), 0f, b + w + highlights * 18f,
-            if (mono) cc * .213f else cc * (0.213f - 0.213f * s), if (mono) cc * .715f else cc * (0.715f + 0.285f * s), if (mono) cc * .072f else cc * (0.072f - 0.072f * s), 0f, b + shadows * 18f,
-            if (mono) cc * .213f else cc * (0.213f - 0.213f * s), if (mono) cc * .715f else cc * (0.715f - 0.715f * s), if (mono) cc * .072f else cc * (0.072f + 0.928f * s), 0f, b - w,
+        val base = AndroidColorMatrix(floatArrayOf(
+            if (mono) cc * .213f else cc * (0.213f + 0.787f * s), if (mono) cc * .715f else cc * (0.715f - 0.715f * s), if (mono) cc * .072f else cc * (0.072f - 0.072f * s), 0f, b + w + highlights * 18f + grade * 18f,
+            if (mono) cc * .213f else cc * (0.213f - 0.213f * s), if (mono) cc * .715f else cc * (0.715f + 0.285f * s), if (mono) cc * .072f else cc * (0.072f - 0.072f * s), 0f, b + shadows * 18f + grade * 5f,
+            if (mono) cc * .213f else cc * (0.213f - 0.213f * s), if (mono) cc * .715f else cc * (0.715f - 0.715f * s), if (mono) cc * .072f else cc * (0.072f + 0.928f * s), 0f, b - w - grade * 18f,
             0f, 0f, 0f, 1f, 0f
-        )
+        ))
+        val hueMatrix = AndroidColorMatrix().apply { setRotate(0, hue) }
+        base.postConcat(hueMatrix)
+        base.array
     }
 
     var activeTool by remember { mutableStateOf("Looks") }
@@ -165,7 +177,7 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
                     onCrop = { squareCrop = it }
                 )
                 filterName = "Original"; filterIntensity = .65f
-                tint = 0f; highlights = 0f; shadows = 0f; blur = 0f
+                tint = 0f; highlights = 0f; shadows = 0f; blur = 0f; hue = 0f; hslSaturation = 1f; luminance = 0f; shadowGrade = 0f; midtoneGrade = 0f; highlightGrade = 0f
                 status = "Edits reset"
             }, enabled = source != null) {
                 Icon(Icons.Default.RestartAlt, "Reset edits", tint = Color.White)
@@ -248,6 +260,10 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
                     LabSlider("Saturation", saturation, 0f..2f, { saturation = it })
                     LabSlider("Temperature", warmth, -1f..1f, { warmth = it })
                     LabSlider("Tint", tint, -1f..1f, { tint = it })
+                    Text("3-WAY COLOR GRADING", color = LabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    LabSlider("Shadows tint", shadowGrade, -1f..1f, { shadowGrade = it })
+                    LabSlider("Midtones tint", midtoneGrade, -1f..1f, { midtoneGrade = it })
+                    LabSlider("Highlights tint", highlightGrade, -1f..1f, { highlightGrade = it })
                     LabSlider("Blur preview", blur, 0f..18f, { blur = it }, " px")
                 }
                 else -> {
