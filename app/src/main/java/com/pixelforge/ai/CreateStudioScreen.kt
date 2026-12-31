@@ -758,37 +758,32 @@ private fun StudioImage(uri: Uri?) {
 private fun ColorWheel(brightness: Float, onColorSelected: (Color) -> Unit) {
     var wheelHue by remember { mutableFloatStateOf(270f) }
     var wheelSaturation by remember { mutableFloatStateOf(.8f) }
-    Canvas(Modifier.size(116.dp).pointerInput(brightness) {
-        detectDragGestures(onDragStart = { point ->
-            val dx = point.x - size.width / 2f
-            val dy = point.y - size.height / 2f
-            val hue = ((atan2(dy, dx) * 180.0 / PI + 360.0) % 360.0).toFloat()
-            val radius = minOf(size.width, size.height) * 0.43f
-            val saturation = (kotlin.math.sqrt(dx * dx + dy * dy) / radius).coerceIn(0f, 1f)
-            wheelHue = hue; wheelSaturation = saturation
-            onColorSelected(Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, brightness))))
-        }, onDrag = { change, _ ->
-            val dx = change.position.x - size.width / 2f
-            val dy = change.position.y - size.height / 2f
-            val hue = ((atan2(dy, dx) * 180.0 / PI + 360.0) % 360.0).toFloat()
-            val radius = minOf(size.width, size.height) * 0.43f
-            val saturation = (kotlin.math.sqrt(dx * dx + dy * dy) / radius).coerceIn(0f, 1f)
-            wheelHue = hue; wheelSaturation = saturation
-            onColorSelected(Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, brightness))))
-        })
-    }) {
-        val diameter = minOf(size.width, size.height) * 0.88f
-        val left = (size.width - diameter) / 2f
-        val top = (size.height - diameter) / 2f
-        for (degree in 0 until 360) {
-            drawArc(color = Color(android.graphics.Color.HSVToColor(floatArrayOf(degree.toFloat(), 1f, brightness))), startAngle = degree.toFloat(), sweepAngle = 1.4f, useCenter = true, topLeft = androidx.compose.ui.geometry.Offset(left, top), size = androidx.compose.ui.geometry.Size(diameter, diameter))
+    fun pick(point: Offset, width: Float, height: Float) {
+        val dx = point.x - width / 2f
+        val dy = point.y - height / 2f
+        val hue = ((atan2(dy, dx) * 180.0 / PI + 360.0) % 360.0).toFloat()
+        val saturation = (kotlin.math.sqrt(dx * dx + dy * dy) / (minOf(width, height) * .5f)).coerceIn(0f, 1f)
+        wheelHue = hue
+        wheelSaturation = saturation
+        onColorSelected(Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, brightness.coerceIn(0f, 1f)))))
+    }
+    Canvas(Modifier.size(116.dp)
+        .pointerInput(brightness) {
+            detectTapGestures { pick(it, size.width.toFloat(), size.height.toFloat()) }
         }
-        drawCircle(color = Color.White.copy(alpha = 0.96f), radius = diameter * 0.27f)
-        drawCircle(color = Color(0xFF20232B.toInt()), radius = diameter * 0.22f)
+        .pointerInput(brightness) {
+            detectDragGestures(onDragStart = { pick(it, size.width.toFloat(), size.height.toFloat()) },
+                onDrag = { change, _ -> change.consume(); pick(change.position, size.width.toFloat(), size.height.toFloat()) })
+        }) {
+        val diameter = minOf(size.width, size.height) * .96f
+        val center = Offset(size.width / 2f, size.height / 2f)
+        drawCircle(Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)), radius = diameter / 2f, center = center)
+        drawCircle(Brush.radialGradient(listOf(Color.White, Color.Transparent), center = center, radius = diameter / 2f), radius = diameter / 2f, center = center)
+        drawCircle(Color.Black.copy(alpha = (1f - brightness).coerceIn(0f, 1f)), radius = diameter / 2f, center = center)
         val reticleRadius = diameter * .48f * wheelSaturation
         val reticleAngle = wheelHue * PI / 180.0
-        val reticle = Offset(size.width / 2f + kotlin.math.cos(reticleAngle).toFloat() * reticleRadius,
-            size.height / 2f + kotlin.math.sin(reticleAngle).toFloat() * reticleRadius)
+        val reticle = Offset(center.x + kotlin.math.cos(reticleAngle).toFloat() * reticleRadius,
+            center.y + kotlin.math.sin(reticleAngle).toFloat() * reticleRadius)
         drawCircle(Color.White, radius = 7.dp.toPx(), center = reticle, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
         drawCircle(Color.Black, radius = 2.5.dp.toPx(), center = reticle)
     }
