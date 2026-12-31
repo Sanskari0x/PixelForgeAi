@@ -464,32 +464,32 @@ private fun StudioImage(uri: Uri?) {
 
 
 @Composable
-private fun ColorWheel(onColorSelected: (Color) -> Unit) {
-    Canvas(
-        Modifier.fillMaxWidth().height(190.dp).pointerInput(Unit) {
-            detectTapGestures { point ->
-                val cx = size.width / 2f
-                val cy = size.height / 2f
-                val angle = (atan2(point.y - cy, point.x - cx) * 180.0 / PI + 360.0) % 360.0
-                val hsv = floatArrayOf(angle.toFloat(), 0.88f, 0.98f)
-                onColorSelected(Color(android.graphics.Color.HSVToColor(hsv)))
-            }
-        }
-    ) {
+private fun ColorWheel(brightness: Float, onColorSelected: (Color) -> Unit) {
+    Canvas(Modifier.fillMaxWidth().height(208.dp).pointerInput(brightness) {
+        detectDragGestures(onDragStart = { point ->
+            val dx = point.x - size.width / 2f
+            val dy = point.y - size.height / 2f
+            val hue = ((atan2(dy, dx) * 180.0 / PI + 360.0) % 360.0).toFloat()
+            val radius = minOf(size.width, size.height) * 0.43f
+            val saturation = (kotlin.math.sqrt(dx * dx + dy * dy) / radius).coerceIn(0f, 1f)
+            onColorSelected(Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, brightness))))
+        }, onDrag = { change, _ ->
+            val dx = change.position.x - size.width / 2f
+            val dy = change.position.y - size.height / 2f
+            val hue = ((atan2(dy, dx) * 180.0 / PI + 360.0) % 360.0).toFloat()
+            val radius = minOf(size.width, size.height) * 0.43f
+            val saturation = (kotlin.math.sqrt(dx * dx + dy * dy) / radius).coerceIn(0f, 1f)
+            onColorSelected(Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, brightness))))
+        })
+    }) {
         val diameter = minOf(size.width, size.height) * 0.88f
         val left = (size.width - diameter) / 2f
         val top = (size.height - diameter) / 2f
         for (degree in 0 until 360) {
-            drawArc(
-                color = Color(android.graphics.Color.HSVToColor(floatArrayOf(degree.toFloat(), 0.88f, 0.98f))),
-                startAngle = degree.toFloat(),
-                sweepAngle = 1.4f,
-                useCenter = true,
-                topLeft = androidx.compose.ui.geometry.Offset(left, top),
-                size = androidx.compose.ui.geometry.Size(diameter, diameter)
-            )
+            drawArc(color = Color(android.graphics.Color.HSVToColor(floatArrayOf(degree.toFloat(), 1f, brightness))), startAngle = degree.toFloat(), sweepAngle = 1.4f, useCenter = true, topLeft = androidx.compose.ui.geometry.Offset(left, top), size = androidx.compose.ui.geometry.Size(diameter, diameter))
         }
-        drawCircle(color = Color(0xFF20232B.toInt()), radius = diameter * 0.27f)
+        drawCircle(color = Color.White.copy(alpha = 0.96f), radius = diameter * 0.27f)
+        drawCircle(color = Color(0xFF20232B.toInt()), radius = diameter * 0.22f)
         drawCircle(color = Color.White.copy(alpha = 0.9f), radius = diameter * 0.27f, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
     }
 }
