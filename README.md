@@ -6,12 +6,22 @@ PixelForge AI is built with Kotlin and Jetpack Compose. The app combines a desig
 
 ## Current features
 
-### Design workspace
-- Create a canvas in common social and presentation sizes.
-- Add text, image and shape layers.
-- Select layers, toggle visibility, reorder and delete them.
-- Change the canvas background.
-- Basic undo and redo within the current editor session.
+### Create Studio
+- Mobile canvas with draggable text, image and shape layers.
+- Add rectangle, circle, pill, triangle-style, diamond-style and star-style elements.
+- Typography controls for content, font size, weight, letter spacing, line spacing and alignment.
+- Transform controls for scale and rotation; drag layers to reposition.
+- Solid and gradient canvas backgrounds, plus editable layer colors.
+- Layer selection and deletion.
+
+### Photo Lab
+- Import a photo from the Android document picker.
+- Non-destructive live preview for exposure, contrast, saturation and temperature.
+- Filter looks: Original, Vivid, Matte, Fade, Mono, Cool and Golden, with adjustable intensity.
+- Color grading controls for tint, highlights and shadows.
+- Optical blur preview on Android 12+ devices.
+- Rotate, flip and centered square crop on export.
+- Export an edited JPEG to **Pictures/PixelForge**.
 
 ### Photo Lab
 - Import a photo from the Android document picker.
@@ -44,7 +54,7 @@ Open [GitHub Releases](https://github.com/Sanskari0x/PixelForgeAi/releases) and 
 
 - Persistent projects, autosave and durable undo/redo.
 - Drag, resize and rotate layer handles with free positioning.
-- Brush, eraser, masking, blend modes and richer typography.
+- Brush-based masking, selective adjustments, blend modes and precision transform handles.
 - Advanced color tools: curves, HSL, selective color and presets.
 - High-resolution PNG/JPEG and PDF export.
 - AI image generation and background/object editing through a configured provider.

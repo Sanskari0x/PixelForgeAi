@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -55,6 +56,12 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
     var contrast by remember { mutableFloatStateOf(1f) }
     var saturation by remember { mutableFloatStateOf(1f) }
     var warmth by remember { mutableFloatStateOf(0f) }
+    var tint by remember { mutableFloatStateOf(0f) }
+    var highlights by remember { mutableFloatStateOf(0f) }
+    var shadows by remember { mutableFloatStateOf(0f) }
+    var blur by remember { mutableFloatStateOf(0f) }
+    var filterName by remember { mutableStateOf("Original") }
+    var filterIntensity by remember { mutableFloatStateOf(0.65f) }
     var rotation by remember { mutableIntStateOf(0) }
     var flipped by remember { mutableStateOf(false) }
     var squareCrop by remember { mutableStateOf(false) }
@@ -90,15 +97,18 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    val previewMatrix = remember(brightness, contrast, saturation, warmth) {
+    val previewMatrix = remember(brightness, contrast, saturation, warmth, tint, highlights, shadows, filterName, filterIntensity) {
         val c = contrast
         val s = saturation
         val b = brightness * 255f
-        val w = warmth * 24f
+        val w = warmth * 24f + tint * 12f
+        val preset = when(filterName) { "Vivid" -> 1.22f; "Matte" -> .82f; "Fade" -> .92f; "Mono" -> 0f; "Cool" -> 1f; "Golden" -> 1.08f; else -> 1f }
+        val cc = c * (1f + (preset - 1f) * filterIntensity)
+        val mono = filterName == "Mono"
         floatArrayOf(
-            c * (0.213f + 0.787f * s), c * (0.715f - 0.715f * s), c * (0.072f - 0.072f * s), 0f, b + w,
-            c * (0.213f - 0.213f * s), c * (0.715f + 0.285f * s), c * (0.072f - 0.072f * s), 0f, b,
-            c * (0.213f - 0.213f * s), c * (0.715f - 0.715f * s), c * (0.072f + 0.928f * s), 0f, b - w,
+            if (mono) cc * .213f else cc * (0.213f + 0.787f * s), if (mono) cc * .715f else cc * (0.715f - 0.715f * s), if (mono) cc * .072f else cc * (0.072f - 0.072f * s), 0f, b + w + highlights * 18f,
+            if (mono) cc * .213f else cc * (0.213f - 0.213f * s), if (mono) cc * .715f else cc * (0.715f + 0.285f * s), if (mono) cc * .072f else cc * (0.072f - 0.072f * s), 0f, b + shadows * 18f,
+            if (mono) cc * .213f else cc * (0.213f - 0.213f * s), if (mono) cc * .715f else cc * (0.715f - 0.715f * s), if (mono) cc * .072f else cc * (0.072f + 0.928f * s), 0f, b - w,
             0f, 0f, 0f, 1f, 0f
         )
     }
@@ -151,7 +161,7 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
                     contentDescription = "Photo preview",
                     contentScale = ContentScale.Fit,
                     colorFilter = ColorFilter.colorMatrix(ColorMatrix(previewMatrix)),
-                    modifier = Modifier.fillMaxSize().padding(10.dp).graphicsLayer { rotationZ = rotation.toFloat(); scaleX = if (flipped) -1f else 1f }
+                    modifier = Modifier.fillMaxSize().padding(10.dp).graphicsLayer { rotationZ = rotation.toFloat(); scaleX = if (flipped) -1f else 1f; if (blur > 0f && Build.VERSION.SDK_INT >= 31) renderEffect = android.graphics.RenderEffect.createBlurEffect(blur, blur, android.graphics.Shader.TileMode.CLAMP).asComposeRenderEffect() }
                 )
             }
         }
@@ -177,6 +187,19 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
+
+        Text("LOOKS · FILTER INTENSITY", color = LabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Original", "Vivid", "Matte", "Fade", "Mono", "Cool", "Golden").forEach { preset ->
+                FilterChip(selected = filterName == preset, onClick = { filterName = preset }, label = { Text(preset, fontSize = 11.sp) })
+            }
+        }
+        LabSlider("Filter strength", filterIntensity, 0f..1f, { filterIntensity = it })
+        Text("COLOR GRADING & EFFECTS", color = LabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        LabSlider("Tint · green / magenta", tint, -1f..1f, { tint = it })
+        LabSlider("Highlights", highlights, -1f..1f, { highlights = it })
+        LabSlider("Shadows", shadows, -1f..1f, { shadows = it })
+        LabSlider("Optical preview blur", blur, 0f..18f, { blur = it }, " px")
 
         Text("LIGHT & COLOR", color = LabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Spacer(Modifier.height(6.dp))

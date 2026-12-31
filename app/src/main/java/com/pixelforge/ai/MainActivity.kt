@@ -88,7 +88,7 @@ fun PixelForgeApp() {
             }
         ) { padding ->
             when (selected) {
-                "Create" -> EditorScreen(
+                "Create" -> CreateStudioScreen(
                     Modifier.padding(padding),
                     onBack = { selected = "Home" }
                 )
