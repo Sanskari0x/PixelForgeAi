@@ -245,7 +245,7 @@ fun PhotoLabScreen(
                     if (!glReady) {
                         Image(bitmap.asImageBitmap(), "Photo preview fallback", Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                     }
-                    LaunchedEffect(gpuView, exposure, contrast, highlights, shadows, temperature, tint, saturation, hue, hsl, detail, clarity, sharpen, vignette, before) {
+                    LaunchedEffect(gpuView, exposure, contrast, highlights, shadows, temperature, tint, saturation, hue, hsl, hslChannel, detail, clarity, sharpen, vignette, before) {
                         gpuView?.let { view ->
                             view.queueEvent {
                                 gpuRenderer?.setAdjustments(floatArrayOf(
