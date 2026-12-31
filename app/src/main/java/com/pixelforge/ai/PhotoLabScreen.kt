@@ -49,6 +49,8 @@ import kotlin.math.max
 import kotlin.math.min
 import android.os.Handler
 import android.os.Looper
+import com.pixelforge.engine.shader.ToneCurve5Point
+import com.pixelforge.engine.shader.ToneCurvePoint
 
 private val PhotoInk = Color(0xFF101114)
 private val PhotoPanel = Color(0xFF18181D)
@@ -90,6 +92,7 @@ fun PhotoLabScreen(
     var vignetteFeather by remember { mutableFloatStateOf(.5f) }
     var activeMask by remember { mutableStateOf(AdjustmentMaskLayer(1L, AdjustmentMaskLayer.Kind.LINEAR)) }
     var maskEnabled by remember { mutableStateOf(false) }
+    var curvePoints by remember { mutableStateOf(ToneCurve5Point.identity()) }
     var shadowGrade by remember { mutableStateOf(Color(0xFF808080)) }
     var midtoneGrade by remember { mutableStateOf(Color(0xFF808080)) }
     var highlightGrade by remember { mutableStateOf(Color(0xFF808080)) }
@@ -239,6 +242,13 @@ fun PhotoLabScreen(
                             view.requestRender()
                         }
                     }
+                    LaunchedEffect(gpuView, curvePoints) {
+                        gpuView?.let { view ->
+                            val lut = ToneCurve5Point.rgbLut(curvePoints)
+                            view.queueEvent { gpuRenderer?.setToneCurve(lut) }
+                            view.requestRender()
+                        }
+                    }
                     LaunchedEffect(gpuView, cropRatio) {
                         val ratio = when (cropRatio) {
                             "1:1" -> 1f
@@ -352,6 +362,11 @@ fun PhotoLabScreen(
                             }
                             Text("Adjust Hue and HSL strength for the selected colour family.", color = PhotoMuted, fontSize = 10.sp)
                         }
+                        "Curve" -> {
+                            Text("RGB TONE CURVE", color = PhotoMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            ToneCurveEditor(curvePoints) { curvePoints = it }
+                            Text("Drag the five control points to reshape highlights, midtones and shadows.", color = PhotoMuted, fontSize = 11.sp)
+                        }
                         "Detail" -> {
                             PhotoRuler("Clarity", clarity, 0f..1f) { captureUndo(); clarity = it }
                             PhotoRuler("Sharpen", sharpen, 0f..1f) { captureUndo(); sharpen = it }
@@ -403,7 +418,7 @@ fun PhotoLabScreen(
                     .horizontalScroll(rememberScrollState()).padding(horizontal = 7.dp, vertical = 5.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                listOf("Looks", "Light", "Color", "Detail", "Masking", "Crop").forEach { name ->
+                listOf("Looks", "Light", "Color", "Curve", "Detail", "Masking", "Crop").forEach { name ->
                     Column(
                         Modifier.width(57.dp).clip(RoundedCornerShape(12.dp))
                             .background(if (activeTab == name) Color(0xFF302B3C) else Color.Transparent)
@@ -501,6 +516,48 @@ private fun PhotoRuler(label: String, value: Float, range: ClosedFloatingPointRa
             val x = fraction * size.width
             drawLine(PhotoAccent, Offset(x, 1f), Offset(x, size.height), strokeWidth = 2.5f)
             drawCircle(PhotoAccent, 4.dp.toPx(), Offset(x, centerY))
+        }
+    }
+}
+
+
+@Composable
+private fun ToneCurveEditor(points: List<ToneCurvePoint>, onChange: (List<ToneCurvePoint>) -> Unit) {
+    var activeIndex by remember { mutableIntStateOf(2) }
+    Canvas(Modifier.fillMaxWidth().height(166.dp)
+        .clip(RoundedCornerShape(12.dp)).background(Color(0xFF111116))
+        .pointerInput(points) {
+            detectDragGestures(onDragStart = { p ->
+                activeIndex = points.indices.minByOrNull { i ->
+                    val px = points[i].input * size.width
+                    val py = (1f - points[i].output) * size.height
+                    (px - p.x) * (px - p.x) + (py - p.y) * (py - p.y)
+                } ?: 2
+            }, onDrag = { change, _ ->
+                change.consume()
+                if (activeIndex in 1..3) {
+                    val updated = points.toMutableList()
+                    updated[activeIndex] = updated[activeIndex].copy(
+                        output = (1f - change.position.y / size.height).coerceIn(0f, 1f)
+                    )
+                    onChange(updated)
+                }
+            })
+        }) {
+        for (i in 1..3) {
+            val x = size.width * i / 4f
+            val y = size.height * i / 4f
+            drawLine(Color(0xFF353540), Offset(x, 0f), Offset(x, size.height), 1f)
+            drawLine(Color(0xFF353540), Offset(0f, y), Offset(size.width, y), 1f)
+        }
+        for (i in 0 until points.lastIndex) {
+            val a = points[i]; val b = points[i + 1]
+            drawLine(PhotoAccent, Offset(a.input * size.width, (1f - a.output) * size.height),
+                Offset(b.input * size.width, (1f - b.output) * size.height), 2.5f)
+        }
+        points.forEachIndexed { index, point ->
+            drawCircle(if (index == activeIndex) Color.White else PhotoAccent, 6.dp.toPx(),
+                Offset(point.input * size.width, (1f - point.output) * size.height))
         }
     }
 }
