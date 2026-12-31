@@ -2,6 +2,8 @@ package com.pixelforge.ai
 
 import android.graphics.BitmapFactory
 import android.graphics.Typeface
+import android.graphics.Path as AndroidPath
+import android.graphics.RectF
 import androidx.palette.graphics.Palette
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -28,6 +30,8 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -70,7 +74,9 @@ private data class StudioLayer(
     val letter: Float = 0f,
     val line: Float = 1.15f,
     val align: String = "Center",
-    val textGradient: Boolean = false
+    val textGradient: Boolean = false,
+    val curveMode: String = "None",
+    val curveAmount: Float = 0f
 )
 
 @Composable
@@ -97,7 +103,8 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                     size = o.optDouble("size", 30.0).toFloat(),
                     weight = o.optInt("weight", 700), font = o.optString("font", "Sans Serif"),
                     letter = o.optDouble("letter").toFloat(), line = o.optDouble("line", 1.15).toFloat(),
-                    align = o.optString("align", "Center"), textGradient = o.optBoolean("textGradient", false)
+                    align = o.optString("align", "Center"), textGradient = o.optBoolean("textGradient", false),
+                    curveMode = o.optString("curveMode", "None"), curveAmount = o.optDouble("curveAmount").toFloat()
                 )
             }
         }.getOrDefault(emptyList())
@@ -219,6 +226,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                 put("scale", layer.scale.toDouble()); put("rotation", layer.rotation.toDouble())
                 put("size", layer.size.toDouble()); put("weight", layer.weight); put("font", layer.font)
                 put("letter", layer.letter.toDouble()); put("line", layer.line.toDouble()); put("align", layer.align); put("textGradient", layer.textGradient)
+                put("curveMode", layer.curveMode); put("curveAmount", layer.curveAmount.toDouble())
             })
         }
         prefs.edit().putString("draft", array.toString())
@@ -310,21 +318,55 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                                 .padding(5.dp)
                         ) {
                             when (layer.kind) {
-                                "Text" -> Text(
-                                    layer.text, fontSize = layer.size.sp,
-                                    style = TextStyle(brush = if (layer.textGradient) Brush.linearGradient(listOf(gradientStart, gradientEnd)) else SolidColor(layer.color)),
-                                    fontWeight = FontWeight(layer.weight),
-                                    fontFamily = when {
-                                        layer.font.startsWith("/") -> runCatching { FontFamily(Typeface.createFromFile(layer.font)) }.getOrDefault(FontFamily.SansSerif)
-                                        layer.font == "Serif" -> FontFamily.Serif
-                                        layer.font == "Monospace" -> FontFamily.Monospace
-                                        layer.font == "Cursive" -> FontFamily.Cursive
-                                        else -> FontFamily.SansSerif
-                                    },
-                                    letterSpacing = layer.letter.sp,
-                                    lineHeight = (layer.size * layer.line).sp,
-                                    textAlign = when (layer.align) { "Left" -> TextAlign.Start; "Right" -> TextAlign.End; else -> TextAlign.Center }
-                                )
+                                "Text" -> {
+                                    if (layer.curveMode == "None") {
+                                        Text(
+                                            layer.text, fontSize = layer.size.sp,
+                                            style = TextStyle(brush = if (layer.textGradient) Brush.linearGradient(listOf(gradientStart, gradientEnd)) else SolidColor(layer.color)),
+                                            fontWeight = FontWeight(layer.weight),
+                                            fontFamily = when {
+                                                layer.font.startsWith("/") -> runCatching { FontFamily(Typeface.createFromFile(layer.font)) }.getOrDefault(FontFamily.SansSerif)
+                                                layer.font == "Serif" -> FontFamily.Serif
+                                                layer.font == "Monospace" -> FontFamily.Monospace
+                                                layer.font == "Cursive" -> FontFamily.Cursive
+                                                else -> FontFamily.SansSerif
+                                            },
+                                            letterSpacing = layer.letter.sp,
+                                            lineHeight = (layer.size * layer.line).sp,
+                                            textAlign = when (layer.align) { "Left" -> TextAlign.Start; "Right" -> TextAlign.End; else -> TextAlign.Center }
+                                        )
+                                    } else {
+                                        Canvas(Modifier.width(240.dp).height(112.dp)) {
+                                            drawIntoCanvas { composeCanvas ->
+                                                val path = AndroidPath()
+                                                val w = size.width
+                                                val h = size.height
+                                                when (layer.curveMode) {
+                                                    "Arc" -> {
+                                                        val bend = layer.curveAmount.coerceIn(-180f, 180f) / 180f
+                                                        val rect = RectF(w * .08f, h * (.05f + (1f - bend) * .18f), w * .92f, h * (.9f + (1f - bend) * .18f))
+                                                        path.addArc(rect, 200f - bend * 55f, 140f + bend * 20f)
+                                                    }
+                                                    "Circle" -> path.addCircle(w / 2f, h / 2f, minOf(w, h) * .38f, AndroidPath.Direction.CW)
+                                                    else -> {
+                                                        path.moveTo(w * .04f, h * .55f)
+                                                        val wave = layer.curveAmount.coerceIn(-1f, 1f) * h * .38f
+                                                        path.quadTo(w * .25f, h * .55f - wave, w * .5f, h * .55f)
+                                                        path.quadTo(w * .75f, h * .55f + wave, w * .96f, h * .55f)
+                                                    }
+                                                }
+                                                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                                                    color = layer.color.toArgb()
+                                                    textSize = layer.size * density
+                                                    typeface = if (layer.font.startsWith("/")) runCatching { Typeface.createFromFile(layer.font) }.getOrNull() else Typeface.DEFAULT
+                                                    textAlign = android.graphics.Paint.Align.LEFT
+                                                    style = android.graphics.Paint.Style.FILL
+                                                }
+                                                composeCanvas.nativeCanvas.drawTextOnPath(layer.text, path, 0f, 0f, paint)
+                                            }
+                                        }
+                                    }
+                                }
                                 "Shape" -> Box(
                                     Modifier.size(88.dp).clip(
                                         when (layer.shape) {
@@ -450,6 +492,16 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                         }
                         EditSlider("Font size", active.size, 10f..90f) { v -> updateLayer(active.id) { it.copy(size = v) } }
                         EditSlider("Letter spacing", active.letter, -2f..12f) { v -> updateLayer(active.id) { it.copy(letter = v) } }
+                        Text("TEXT ON PATH", color = Color.Gray, fontSize = 10.sp, letterSpacing = .7.sp)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            listOf("None", "Arc", "Circle", "Wave").forEach { mode ->
+                                FilterChip(selected = active.curveMode == mode, onClick = { updateLayer(active.id) { it.copy(curveMode = mode) } }, label = { Text(mode) })
+                            }
+                        }
+                        if (active.curveMode == "Arc" || active.curveMode == "Wave") {
+                            EditSlider(if (active.curveMode == "Arc") "Arc angle" else "Wave amplitude", active.curveAmount,
+                                if (active.curveMode == "Arc") -180f..180f else -1f..1f) { v -> updateLayer(active.id) { it.copy(curveAmount = v) } }
+                        }
                         Row { listOf("Left", "Center", "Right").forEach { alignment -> TextButton(onClick = { updateLayer(active.id) { it.copy(align = alignment) } }) { Text(alignment) } } }
                     } else Text("Tap a text item on the canvas or in Layers to edit its font and content.", color = Color.LightGray)
                 }
