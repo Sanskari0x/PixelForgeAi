@@ -63,8 +63,8 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.${{ github.run_number }}
-          name: PixelForge AI v0.1.${{ github.run_number }}
+          tag_name: v0.2.0
+          name: PixelForge AI v0.2.0
           target_commitish: ${{ github.sha }}
           body: |
             ## PixelForge AI Android APK
@@ -72,9 +72,11 @@ jobs:
             Installable debug-signed APK for testing and direct sideloading.
 
             ### Included
-            - Design canvas with text, image and shape layers.
-            - Photo Lab with exposure, contrast, saturation and temperature.
-            - Rotate, flip, square crop, reset and JPEG export.
+            - Studio-grade Create Studio workspace and contextual editing dock.
+            - Offline Google Fonts catalog, font import and curved text.
+            - GPU photo adjustments, HSL mixer, RGB tone curve and local mask tools.
+            - ML Kit subject cutout and AI subject/background masks.
+            - Full-aspect JPEG and PNG MediaStore export.
 
             ### Install
             1. Download PixelForgeAI.apk below.
