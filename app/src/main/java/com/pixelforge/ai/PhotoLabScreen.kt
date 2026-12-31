@@ -1,0 +1,262 @@
+package com.pixelforge.ai
+
+import android.content.ContentValues
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.ColorMatrix as AndroidColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.os.Build
+import android.provider.MediaStore
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private val LabInk = Color(0xFF101114)
+private val LabPanel = Color(0xFF1A1C21)
+private val LabAccent = Color(0xFFB7A2FF)
+private val LabMuted = Color(0xFF969AA5)
+
+/**
+ * A local-first Lightroom-style editor. Original pixels are kept untouched
+ * until the user exports; all controls are non-destructive preview settings.
+ */
+@Composable
+fun PhotoLabScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var source by remember { mutableStateOf<Bitmap?>(null) }
+    var brightness by remember { mutableFloatStateOf(0f) }
+    var contrast by remember { mutableFloatStateOf(1f) }
+    var saturation by remember { mutableFloatStateOf(1f) }
+    var warmth by remember { mutableFloatStateOf(0f) }
+    var rotation by remember { mutableIntStateOf(0) }
+    var flipped by remember { mutableStateOf(false) }
+    var squareCrop by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Choose a photo to start editing") }
+    var saving by remember { mutableStateOf(false) }
+
+    val picker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) { }
+            scope.launch {
+                source = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use {
+                        BitmapFactory.decodeStream(it)
+                    }
+                }
+                resetLab(
+                    onBrightness = { brightness = it },
+                    onContrast = { contrast = it },
+                    onSaturation = { saturation = it },
+                    onWarmth = { warmth = it },
+                    onRotation = { rotation = it },
+                    onFlip = { flipped = it },
+                    onCrop = { squareCrop = it }
+                )
+                status = if (source != null) "Ready · original image preserved" else "Could not open this image"
+            }
+        }
+    }
+
+    val previewMatrix = remember(brightness, contrast, saturation, warmth) {
+        val c = contrast
+        val s = saturation
+        val b = brightness * 255f
+        val w = warmth * 24f
+        floatArrayOf(
+            c * (0.213f + 0.787f * s), c * (0.715f - 0.715f * s), c * (0.072f - 0.072f * s), 0f, b + w,
+            c * (0.213f - 0.213f * s), c * (0.715f + 0.285f * s), c * (0.072f - 0.072f * s), 0f, b,
+            c * (0.213f - 0.213f * s), c * (0.715f - 0.715f * s), c * (0.072f + 0.928f * s), 0f, b - w,
+            0f, 0f, 0f, 1f, 0f
+        )
+    }
+
+    Column(
+        modifier.fillMaxSize().background(LabInk).padding(horizontal = 16.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("PHOTO LAB", color = LabMuted, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                Text("Professional editor", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            }
+            IconButton(onClick = { picker.launch(arrayOf("image/*")) }) {
+                Icon(Icons.Default.AddPhotoAlternate, "Open photo", tint = LabAccent)
+            }
+            IconButton(onClick = {
+                resetLab(
+                    onBrightness = { brightness = it }, onContrast = { contrast = it },
+                    onSaturation = { saturation = it }, onWarmth = { warmth = it },
+                    onRotation = { rotation = it }, onFlip = { flipped = it },
+                    onCrop = { squareCrop = it }
+                )
+                status = "Adjustments reset"
+            }, enabled = source != null) {
+                Icon(Icons.Default.RestartAlt, "Reset edits", tint = Color.White)
+            }
+        }
+
+        Box(
+            Modifier.weight(1f).fillMaxWidth().background(Color(0xFF08090B), RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (source == null) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Default.AddPhotoAlternate, null, tint = LabAccent, modifier = Modifier.size(46.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Text("Bring your photo to life", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("Your images stay on your device", color = LabMuted, fontSize = 12.sp)
+                    Spacer(Modifier.height(14.dp))
+                    Button(onClick = { picker.launch(arrayOf("image/*")) }) {
+                        Text("Open photo")
+                    }
+                }
+            } else {
+                androidx.compose.foundation.Image(
+                    bitmap = source!!.asImageBitmap(),
+                    contentDescription = "Photo preview",
+                    contentScale = ContentScale.Fit,
+                    colorFilter = ColorFilter.colorMatrix(ColorMatrix(previewMatrix)),
+                    modifier = Modifier.fillMaxSize().padding(10.dp)
+                )
+            }
+        }
+
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 9.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            LabAction("Rotate", Icons.Default.RotateRight, source != null) { rotation = (rotation + 90) % 360 }
+            LabAction("Flip", Icons.Default.Flip, source != null) { flipped = !flipped }
+            LabAction(if (squareCrop) "Free crop" else "Square", Icons.Default.Crop, source != null) { squareCrop = !squareCrop }
+            LabAction("Export", Icons.Default.Download, source != null && !saving) {
+                val input = source
+                if (input != null) {
+                    saving = true
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) {
+                            exportPhoto(context, input, previewMatrix, rotation, flipped, squareCrop)
+                        }
+                        saving = false
+                        status = result ?: "Export failed. Please try again."
+                    }
+                }
+            }
+        }
+
+        Text("LIGHT & COLOR", color = LabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Spacer(Modifier.height(6.dp))
+        LabSlider("Exposure", brightness, -1f..1f, { brightness = it }, "EV")
+        LabSlider("Contrast", contrast, 0f..2f, { contrast = it })
+        LabSlider("Saturation", saturation, 0f..2f, { saturation = it })
+        LabSlider("Temperature", warmth, -1f..1f, { warmth = it })
+        Row(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(status, color = LabMuted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            if (saving) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
+        }
+    }
+}
+
+@Composable
+private fun LabAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean, action: () -> Unit) {
+    OutlinedButton(onClick = action, enabled = enabled, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, null, modifier = Modifier.size(19.dp))
+            Text(label, fontSize = 10.sp, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun LabSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onValue: (Float) -> Unit, suffix: String = "") {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, color = Color.White, fontSize = 12.sp)
+            Text(String.format("%.2f", value) + suffix, color = LabMuted, fontSize = 11.sp)
+        }
+        Slider(value = value, onValueChange = onValue, valueRange = range, modifier = Modifier.height(30.dp))
+    }
+}
+
+private fun resetLab(
+    onBrightness: (Float) -> Unit, onContrast: (Float) -> Unit,
+    onSaturation: (Float) -> Unit, onWarmth: (Float) -> Unit,
+    onRotation: (Int) -> Unit, onFlip: (Boolean) -> Unit, onCrop: (Boolean) -> Unit
+) {
+    onBrightness(0f); onContrast(1f); onSaturation(1f); onWarmth(0f)
+    onRotation(0); onFlip(false); onCrop(false)
+}
+
+private fun exportPhoto(
+    context: android.content.Context, source: Bitmap, values: FloatArray,
+    rotation: Int, flipped: Boolean, squareCrop: Boolean
+): String? {
+    return try {
+        val filtered = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+        val canvas = AndroidCanvas(filtered)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = ColorMatrixColorFilter(AndroidColorMatrix(values))
+        }
+        canvas.drawBitmap(source, 0f, 0f, paint)
+
+        val matrix = Matrix().apply {
+            if (flipped) postScale(-1f, 1f, filtered.width / 2f, filtered.height / 2f)
+            if (rotation != 0) postRotate(rotation.toFloat())
+        }
+        var output = Bitmap.createBitmap(filtered, 0, 0, filtered.width, filtered.height, matrix, true)
+        if (squareCrop) {
+            val edge = minOf(output.width, output.height)
+            val left = (output.width - edge) / 2
+            val top = (output.height - edge) / 2
+            output = Bitmap.createBitmap(output, left, top, edge, edge)
+        }
+
+        val filename = "PixelForge_${System.currentTimeMillis()}.jpg"
+        val valuesOut = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, filename)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            if (Build.VERSION.SDK_INT >= 29) put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/PixelForge")
+        }
+        val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, valuesOut)
+            ?: return "Could not create export file"
+        context.contentResolver.openOutputStream(uri)?.use { stream ->
+            output.compress(Bitmap.CompressFormat.JPEG, 95, stream)
+        } ?: return "Could not write export file"
+        "Saved to Pictures/PixelForge"
+    } catch (e: Exception) {
+        "Export error: ${e.localizedMessage ?: "unknown error"}"
+    }
+}
