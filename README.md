@@ -1,28 +1,59 @@
-# PixelForge AI — Android starter project
+# PixelForge AI
 
-This is an Android Studio starter scaffold for the proposed PixelForge AI app.
+**A native Android creative studio for photo editing and visual design.**
 
-## Included in this starter
-- Native Kotlin + Jetpack Compose project structure
-- Dark, iOS-inspired visual direction
-- Home screen with design format shortcuts
-- Editor shell with canvas preview and tool tabs
-- Typography, images, elements, and layers panel entry points
-- Android minimum SDK 29 (Android 10)
+PixelForge AI is built with Kotlin and Jetpack Compose. The app combines a design canvas with a local-first photo editor, with a dark interface and mobile-friendly controls.
 
-## Important
-This is a UI starter scaffold, not the finished Photoshop/Canva-equivalent editor.
-The following still need implementation and testing:
-- Real editable layer model, transforms, selection, gestures, and compositing
-- Image import, crop, masks, blend modes, and export pipeline
-- Typography controls and TTF/OTF font import/download with license metadata
-- Color grading and adjustment layers
-- Custom canvas sizes, print DPI, bleed, and PDF export
-- Local AI model integration, model downloads, device compatibility, and inference
-- Persistence, autosave, undo/redo, and performance profiling
+## Current features
 
-## Build
-Open this folder in Android Studio (recent stable version), allow Gradle sync, then:
-- Build > Build Bundle(s) / APK(s) > Build APK(s)
+### Design workspace
+- Create a canvas in common social and presentation sizes.
+- Add text, image and shape layers.
+- Select layers, toggle visibility, reorder and delete them.
+- Change the canvas background.
+- Basic undo and redo within the current editor session.
 
-A local Android SDK and compatible JDK are required. The APK has not been compiled in this environment.
+### Photo Lab
+- Import a photo from the Android document picker.
+- Non-destructive live preview for exposure, contrast, saturation and temperature.
+- Rotate and flip the image.
+- Apply a centered square crop when exporting.
+- Reset adjustments.
+- Export an edited JPEG to **Pictures/PixelForge**.
+
+## Requirements
+
+- Android 10 (API 29) or newer.
+- Internet is not required for the local photo editing tools.
+- AI generation, cloud services and background removal are not included in the current build.
+
+## Build from source
+
+1. Open this repository in a recent Android Studio version.
+2. Use JDK 17.
+3. Allow Gradle to sync and download dependencies.
+4. Run the app on an Android 10+ device or emulator.
+
+The GitHub Actions workflow builds an installable debug-signed APK and publishes it to the repository's **Releases** page for each push to main. This debug APK is suitable for testing and sideloading; it is not a Play Store-signed production release.
+
+## Download
+
+Open [GitHub Releases](https://github.com/Sanskari0x/PixelForgeAi/releases) and download PixelForgeAI.apk from the latest release.
+
+## Roadmap
+
+- Persistent projects, autosave and durable undo/redo.
+- Drag, resize and rotate layer handles with free positioning.
+- Brush, eraser, masking, blend modes and richer typography.
+- Advanced color tools: curves, HSL, selective color and presets.
+- High-resolution PNG/JPEG and PDF export.
+- AI image generation and background/object editing through a configured provider.
+
+## Project details
+
+- **Platform:** Android
+- **Language:** Kotlin
+- **UI:** Jetpack Compose / Material 3
+- **Application ID:** com.pixelforge.ai
+- **Minimum Android:** API 29
+- **Compile SDK:** 35

@@ -72,7 +72,8 @@ fun PixelForgeApp() {
                         Triple("Home", Icons.Default.Home, "Home"),
                         Triple("Create", Icons.Default.AddCircleOutline, "Create"),
                         Triple("Projects", Icons.Default.FolderOpen, "Projects"),
-                        Triple("AI Studio", Icons.Default.AutoAwesome, "AI Studio")
+                        Triple("AI Studio", Icons.Default.AutoAwesome, "AI Studio"),
+                        Triple("Photo Lab", Icons.Default.Tune, "Photo Lab")
                     )
 
                     destinations.forEach { (label, icon, route) ->
@@ -103,6 +104,8 @@ fun PixelForgeApp() {
                     "AI editing tools will be added here.",
                     Modifier.padding(padding)
                 )
+
+                "Photo Lab" -> PhotoLabScreen(Modifier.padding(padding))
 
                 else -> HomeScreen(
                     Modifier.padding(padding),

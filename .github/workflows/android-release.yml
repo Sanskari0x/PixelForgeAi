@@ -1,0 +1,68 @@
+name: Android APK and GitHub Release
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build APK and publish release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build installable debug APK
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk PixelForgeAI.apk
+
+      - name: Upload APK as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PixelForgeAI-APK
+          path: PixelForgeAI.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.${{ github.run_number }}
+          name: PixelForge AI v0.1.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          body: |
+            ## PixelForge AI Android APK
+
+            Installable debug-signed APK for testing and direct sideloading.
+
+            ### Included
+            - Design canvas with text, image and shape layers.
+            - Photo Lab with exposure, contrast, saturation and temperature.
+            - Rotate, flip, square crop, reset and JPEG export.
+
+            ### Install
+            1. Download PixelForgeAI.apk below.
+            2. Open it on an Android 10+ device.
+            3. Allow installation from this source if Android asks.
+
+            This is a debug-signed test build, not a Play Store production-signed package.
+          files: PixelForgeAI.apk
+          fail_on_unmatched_files: true
+          make_latest: true
