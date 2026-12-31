@@ -1,7 +1,7 @@
 package com.pixelforge.ai
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.net.Uri
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -25,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -42,6 +44,8 @@ import javax.microedition.khronos.opengles.GL10
 import android.opengl.GLSurfaceView.Renderer
 import kotlin.math.max
 import kotlin.math.min
+import android.os.Handler
+import android.os.Looper
 
 private val PhotoInk = Color(0xFF101114)
 private val PhotoPanel = Color(0xFF18181D)
@@ -70,17 +74,24 @@ fun PhotoLabScreen(
     var tint by remember { mutableFloatStateOf(0f) }
     var saturation by remember { mutableFloatStateOf(1f) }
     var detail by remember { mutableFloatStateOf(0f) }
+    var clarity by remember { mutableFloatStateOf(0f) }
+    var sharpen by remember { mutableFloatStateOf(0f) }
+    var vignette by remember { mutableFloatStateOf(0f) }
     var hue by remember { mutableFloatStateOf(0f) }
     var hsl by remember { mutableFloatStateOf(1f) }
+    var cropRatio by remember { mutableStateOf("Free") }
+    var cropRotation by remember { mutableIntStateOf(0) }
+    var cropFlip by remember { mutableStateOf(false) }
     var undoValues by remember { mutableStateOf<List<Float>?>(null) }
     fun captureUndo() {
-        undoValues = listOf(exposure, contrast, highlights, shadows, temperature, tint, saturation, detail, hue, hsl)
+        undoValues = listOf(exposure, contrast, highlights, shadows, temperature, tint, saturation, detail, hue, hsl, clarity, sharpen, vignette)
     }
     fun performUndo() {
         undoValues?.let { values ->
             exposure = values[0]; contrast = values[1]; highlights = values[2]; shadows = values[3]
             temperature = values[4]; tint = values[5]; saturation = values[6]; detail = values[7]
             hue = values[8]; hsl = values[9]
+            clarity = values.getOrElse(10) { 0f }; sharpen = values.getOrElse(11) { 0f }; vignette = values.getOrElse(12) { 0f }
             undoValues = null
         }
     }
@@ -91,23 +102,21 @@ fun PhotoLabScreen(
             loading = true
             val decoded = withContext(Dispatchers.IO) {
                 runCatching {
-                    val resolver = context.contentResolver
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                    var sample = 1
-                    while (max(bounds.outWidth / sample, bounds.outHeight / sample) > 2048) sample *= 2
-                    val options = BitmapFactory.Options().apply {
-                        inSampleSize = sample
-                        inPreferredConfig = Bitmap.Config.ARGB_8888
-                        inMutable = true
-                    }
-                    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+                    val source = ImageDecoder.createSource(context.contentResolver, uri)
+                    ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                        decoder.isMutableRequired = true
+                        val width = info.size.width.coerceAtLeast(1)
+                        val height = info.size.height.coerceAtLeast(1)
+                        val scale = min(2048f / width, 2048f / height).coerceAtMost(1f)
+                        decoder.setTargetSize((width * scale).toInt().coerceAtLeast(1), (height * scale).toInt().coerceAtLeast(1))
+                    }.copy(Bitmap.Config.ARGB_8888, true)
                 }.getOrNull()
             }
             currentUri = uri
             currentBitmap = decoded
             loading = false
-            status = if (decoded == null) "Unable to decode this image" else "Photo ready · GPU preview active"
+            status = if (decoded == null) "Unable to decode this image" else "Photo ready · uploading to GPU"
         }
     }
 
@@ -121,7 +130,7 @@ fun PhotoLabScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = Color.White) }
-            Text("Edit photo", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(if (currentBitmap == null) "Photo Lab" else "Edit", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
             IconButton(onClick = { performUndo() }, enabled = undoValues != null) {
                 Icon(Icons.Default.Undo, "Undo last adjustment", tint = if (undoValues != null) Color.White else PhotoMuted)
             }
@@ -169,58 +178,56 @@ fun PhotoLabScreen(
                 }
             } else {
                 var gpuView by remember { mutableStateOf<GLSurfaceView?>(null) }
-                var gpuRenderer by remember { mutableStateOf<PhotoShaderRenderer?>(null) }
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { ctx ->
-                        GLSurfaceView(ctx).apply {
-                            setEGLContextClientVersion(3)
-                            preserveEGLContextOnPause = true
-                            val shaderRenderer = PhotoShaderRenderer()
-                            gpuRenderer = shaderRenderer
-                            setRenderer(shaderRenderer)
-                            renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
-                            gpuView = this
-                            queueEvent { shaderRenderer.setBitmap(currentBitmap) }
+                var gpuRenderer by remember { mutableStateOf<PhotoLabRenderer?>(null) }
+                var glReady by remember(currentBitmap) { mutableStateOf(false) }
+                currentBitmap?.let { bitmap ->
+                    Image(bitmap.asImageBitmap(), "Photo preview fallback", Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { ctx ->
+                            GLSurfaceView(ctx).apply {
+                                setEGLContextClientVersion(3)
+                                preserveEGLContextOnPause = true
+                                val shaderRenderer = PhotoLabRenderer {
+                                    Handler(Looper.getMainLooper()).post { glReady = true }
+                                }
+                                gpuRenderer = shaderRenderer
+                                setRenderer(shaderRenderer)
+                                renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
+                                gpuView = this
+                                queueEvent { shaderRenderer.setBitmap(bitmap) }
+                            }
+                        },
+                        update = { view -> gpuView = view }
+                    )
+                    LaunchedEffect(gpuView, bitmap) {
+                        gpuView?.let { view ->
+                            view.queueEvent { gpuRenderer?.setBitmap(bitmap) }
+                            view.requestRender()
                         }
-                    },
-                    update = { view -> gpuView = view }
-                )
-                LaunchedEffect(gpuView, currentBitmap) {
-                    gpuView?.let { view ->
-                        view.queueEvent { gpuRenderer?.setBitmap(currentBitmap) }
-                        view.requestRender()
                     }
-                }
-                LaunchedEffect(gpuView, exposure, contrast, highlights, shadows, temperature, tint, saturation, detail, hue, hsl, before) {
-                    gpuView?.let { view ->
-                        view.queueEvent {
-                            gpuRenderer?.setParameters(
-                                if (before) 0f else exposure, if (before) 1f else contrast,
-                                if (before) 0f else highlights, if (before) 0f else shadows,
-                                if (before) 0f else temperature, if (before) 0f else tint,
-                                if (before) 1f else saturation, if (before) 0f else detail,
-                                if (before) 0f else hue, if (before) 1f else hsl
-                            )
+                    LaunchedEffect(gpuView, exposure, contrast, highlights, shadows, temperature, tint, saturation, hue, hsl, detail, clarity, sharpen, vignette, before) {
+                        gpuView?.let { view ->
+                            view.queueEvent {
+                                gpuRenderer?.setAdjustments(floatArrayOf(
+                                    if (before) 0f else exposure, if (before) 1f else contrast,
+                                    if (before) 0f else highlights, if (before) 0f else shadows,
+                                    if (before) 0f else temperature, if (before) 0f else tint,
+                                    if (before) 1f else saturation, if (before) 0f else hue,
+                                    if (before) 1f else hsl, if (before) 0f else clarity,
+                                    if (before) 0f else sharpen, if (before) 0f else vignette, 0f
+                                ))
+                            }
+                            view.requestRender()
                         }
-                        view.requestRender()
                     }
+                    if (!glReady || loading) CircularProgressIndicator(Modifier.align(Alignment.TopEnd).padding(12.dp), color = PhotoAccent)
                 }
-                if (loading) CircularProgressIndicator(Modifier.align(Alignment.TopEnd).padding(12.dp), color = PhotoAccent)
             }
         }
 
         if (currentBitmap != null) {
             Column(Modifier.fillMaxWidth().background(PhotoPanel).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf("Looks", "Light", "Color", "Detail", "Masking", "Crop").forEach { name ->
-                        val selected = activeTab == name
-                        TextButton(onClick = { activeTab = name }, modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 1.dp, vertical = 3.dp)) {
-                            Text(name, color = if (selected) PhotoAccent else PhotoMuted, fontSize = 10.sp, maxLines = 1)
-                        }
-                    }
-                }
                 Column(
                     Modifier.fillMaxWidth().heightIn(min = 0.dp, max = 184.dp)
                         .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
@@ -229,11 +236,26 @@ fun PhotoLabScreen(
                     when (activeTab) {
                         "Looks" -> {
                             Text("PHOTO LOOKS", color = PhotoMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            Text("Natural GPU preview · adjust Light and Color for a custom grade", color = Color.White, fontSize = 12.sp)
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                listOf("Natural", "Warm Film", "Moody", "B&W Contrast", "Vivid", "Matte").forEach { preset ->
+                                    AssistChip(onClick = {
+                                        captureUndo()
+                                        when (preset) {
+                                            "Natural" -> { exposure = 0f; contrast = 1f; temperature = 0f; saturation = 1f }
+                                            "Warm Film" -> { exposure = .25f; contrast = .92f; temperature = .55f; saturation = .9f }
+                                            "Moody" -> { exposure = -.2f; contrast = 1.28f; temperature = -.12f; saturation = .82f }
+                                            "B&W Contrast" -> { saturation = 0f; contrast = 1.35f; exposure = .05f }
+                                            "Vivid" -> { saturation = 1.45f; contrast = 1.18f; exposure = .1f }
+                                            "Matte" -> { saturation = .85f; contrast = .82f; shadows = .25f; highlights = -.15f }
+                                        }
+                                        status = "$preset look applied"
+                                    }, label = { Text(preset, fontSize = 10.sp) })
+                                }
+                            }
                         }
                         "Light" -> {
                             PhotoRuler("Exposure", exposure, -2f..2f) { captureUndo(); exposure = it }
-                            PhotoRuler("Contrast", contrast, 0f..2f) { captureUndo(); contrast = it }
+                            PhotoRuler("Contrast", contrast, .5f..1.5f) { captureUndo(); contrast = it }
                             PhotoRuler("Highlights", highlights, -1f..1f) { captureUndo(); highlights = it }
                             PhotoRuler("Shadows", shadows, -1f..1f) { captureUndo(); shadows = it }
                         }
@@ -244,13 +266,28 @@ fun PhotoLabScreen(
                             PhotoRuler("Hue", hue, -180f..180f) { captureUndo(); hue = it }
                             PhotoRuler("HSL", hsl, 0f..2f) { captureUndo(); hsl = it }
                         }
-                        "Detail" -> PhotoRuler("Detail", detail, 0f..1f) { captureUndo(); detail = it }
+                        "Detail" -> {
+                            PhotoRuler("Clarity", clarity, 0f..1f) { captureUndo(); clarity = it }
+                            PhotoRuler("Sharpen", sharpen, 0f..1f) { captureUndo(); sharpen = it }
+                            PhotoRuler("Vignette", vignette, 0f..1f) { captureUndo(); vignette = it }
+                        }
                         "Masking" -> Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             listOf("AI Subject", "Linear", "Radial").forEach { label ->
                                 AssistChip(onClick = { status = "$label mask selected" }, label = { Text(label) })
                             }
                         }
-                        "Crop" -> Text("Crop preview controls are coming from the crop workspace.", color = Color.White, fontSize = 12.sp)
+                        "Crop" -> {
+                            Text("ASPECT RATIO", color = PhotoMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                listOf("Free", "1:1", "4:5", "9:16", "16:9").forEach { ratio ->
+                                    FilterChip(selected = cropRatio == ratio, onClick = { cropRatio = ratio; status = "Crop ratio: $ratio" }, label = { Text(ratio) })
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { cropRotation = (cropRotation + 90) % 360; status = "Rotate: $cropRotation°" }) { Text("Rotate 90°") }
+                                OutlinedButton(onClick = { cropFlip = !cropFlip; status = if (cropFlip) "Flip enabled" else "Flip disabled" }) { Text(if (cropFlip) "Unflip" else "Flip") }
+                            }
+                        }
                     }
                 }
                 Text(status, color = PhotoMuted, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
