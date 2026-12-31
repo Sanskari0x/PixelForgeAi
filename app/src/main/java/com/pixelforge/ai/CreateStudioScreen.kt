@@ -1,11 +1,13 @@
 package com.pixelforge.ai
 
 import android.graphics.BitmapFactory
+import android.graphics.Typeface
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +34,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.roundToInt
+import kotlin.math.atan2
+import kotlin.math.PI
 
 private val StudioInk = Color(0xFF101114.toInt())
 private val StudioPanel = Color(0xFF1A1C21.toInt())
@@ -52,7 +57,8 @@ private data class StudioLayer(
     val font: String = "Sans Serif",
     val letter: Float = 0f,
     val line: Float = 1.15f,
-    val align: String = "Center"
+    val align: String = "Center",
+    val textGradient: Boolean = false
 )
 
 @Composable
@@ -77,7 +83,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     size = o.optDouble("size", 30.0).toFloat(),
                     weight = o.optInt("weight", 700), font = o.optString("font", "Sans Serif"),
                     letter = o.optDouble("letter").toFloat(), line = o.optDouble("line", 1.15).toFloat(),
-                    align = o.optString("align", "Center")
+                    align = o.optString("align", "Center"), textGradient = o.optBoolean("textGradient", false)
                 )
             }
         }.getOrDefault(emptyList())
@@ -88,6 +94,20 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     var tab by remember { mutableStateOf("Add") }
     var background by remember { mutableStateOf(Color(prefs.getLong("background", 0xFF20232B).toInt())) }
     var gradient by remember { mutableStateOf(prefs.getBoolean("gradient", false)) }
+    var gradientText by remember { mutableStateOf(false) }
+    var pickedColor by remember { mutableStateOf(StudioAccent) }
+    var fontRefresh by remember { mutableIntStateOf(0) }
+    val fontsDir = remember { java.io.File(context.filesDir, "fonts").apply { mkdirs() } }
+    val installedFonts = remember(fontRefresh) { fontsDir.listFiles()?.filter { it.isFile && it.extension.lowercase() in listOf("ttf", "otf") }?.sortedBy { it.name.lowercase() } ?: emptyList() }
+    val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            val name = (context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cur -> if (cur.moveToFirst()) cur.getString(0) else null } ?: "CustomFont.ttf").replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val target = java.io.File(fontsDir, name)
+            context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+            fontRefresh++
+            if (target.exists()) layersFontApply@ run { val id = selectedId; if (id >= 0) updateLayer(id) { it.copy(font = target.absolutePath) } }
+        }
+    }
     var textDraft by remember { mutableStateOf("Your headline") }
     var showTextDialog by remember { mutableStateOf(false) }
     val active = layers.firstOrNull { it.id == selectedId }
@@ -120,7 +140,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                 put("x", layer.x.toDouble()); put("y", layer.y.toDouble())
                 put("scale", layer.scale.toDouble()); put("rotation", layer.rotation.toDouble())
                 put("size", layer.size.toDouble()); put("weight", layer.weight); put("font", layer.font)
-                put("letter", layer.letter.toDouble()); put("line", layer.line.toDouble()); put("align", layer.align)
+                put("letter", layer.letter.toDouble()); put("line", layer.line.toDouble()); put("align", layer.align); put("textGradient", layer.textGradient)
             })
         }
         prefs.edit().putString("draft", array.toString())
@@ -177,12 +197,14 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                         ) {
                             when (layer.kind) {
                                 "Text" -> Text(
-                                    layer.text, color = layer.color, fontSize = layer.size.sp,
+                                    layer.text, fontSize = layer.size.sp,
+                                    style = TextStyle(brush = if (layer.textGradient) Brush.linearGradient(listOf(layer.color, Color(0xFF65D6FF.toInt()), Color(0xFFFF82B2.toInt()))) else SolidColor(layer.color)),
                                     fontWeight = FontWeight(layer.weight),
-                                    fontFamily = when (layer.font) {
-                                        "Serif" -> FontFamily.Serif
-                                        "Monospace" -> FontFamily.Monospace
-                                        "Cursive" -> FontFamily.Cursive
+                                    fontFamily = when {
+                                        layer.font.startsWith("/") -> runCatching { FontFamily(Typeface.createFromFile(layer.font)) }.getOrDefault(FontFamily.SansSerif)
+                                        layer.font == "Serif" -> FontFamily.Serif
+                                        layer.font == "Monospace" -> FontFamily.Monospace
+                                        layer.font == "Cursive" -> FontFamily.Cursive
                                         else -> FontFamily.SansSerif
                                     },
                                     letterSpacing = layer.letter.sp,
@@ -261,11 +283,15 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                         ExposedDropdownMenuBox(expanded = fontExpanded, onExpandedChange = { fontExpanded = !fontExpanded }) {
                             OutlinedTextField(active.font, {}, readOnly = true, label = { Text("Choose font") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(fontExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
                             ExposedDropdownMenu(expanded = fontExpanded, onDismissRequest = { fontExpanded = false }) {
-                                listOf("Sans Serif", "Serif", "Monospace", "Cursive").forEach { font ->
-                                    DropdownMenuItem(text = { Text(font) }, onClick = { updateLayer(active.id) { it.copy(font = font) }; fontExpanded = false })
+                                (listOf("Sans Serif", "Serif", "Monospace", "Cursive") + installedFonts.map { it.absolutePath }).forEach { font ->
+                                    val label = if (font.startsWith("/")) java.io.File(font).nameWithoutExtension else font
+                                    DropdownMenuItem(text = { Text(label) }, onClick = { updateLayer(active.id) { it.copy(font = font) }; fontExpanded = false })
                                 }
                             }
                         }
+                        OutlinedButton(onClick = { fontPicker.launch(arrayOf("font/ttf", "font/otf", "application/x-font-ttf", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Download, null); Spacer(Modifier.width(6.dp)); Text("Import / download TTF or OTF font") }
+                        Text("${installedFonts.size} custom fonts installed", color = Color.Gray, fontSize = 11.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) { Text("Gradient text fill", Modifier.weight(1f), color = Color.White); Switch(checked = active.textGradient, onCheckedChange = { v -> updateLayer(active.id) { it.copy(textGradient = v) } }) }
                         Text("FONT WEIGHT", color = Color.Gray, fontSize = 10.sp)
                         var weightExpanded by remember { mutableStateOf(false) }
                         ExposedDropdownMenuBox(expanded = weightExpanded, onExpandedChange = { weightExpanded = !weightExpanded }) {
@@ -298,7 +324,11 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                         Text("Gradient background", color = Color.White, modifier = Modifier.weight(1f))
                         Switch(gradient, { gradient = it })
                     }
-                    Text("Choose a colour for the selected item, or the background.", color = Color.Gray, fontSize = 12.sp)
+                    Text("Apply colour to selected layer, or choose Background.", color = Color.Gray, fontSize = 12.sp)
+                    var colorTarget by remember { mutableStateOf("Layer") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Layer", "Background").forEach { target -> FilterChip(selected = colorTarget == target, onClick = { colorTarget = target }, label = { Text(target) }) } }
+                    ColorWheel { color -> pickedColor = color; if (colorTarget == "Background" || active == null) background = color else updateLayer(active.id) { it.copy(color = color) } }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(28.dp).clip(CircleShape).background(pickedColor)); Spacer(Modifier.width(8.dp)); Text("#%08X".format(pickedColor.toArgb()), color = Color.White, fontSize = 12.sp) }
                     Row(Modifier.horizontalScroll(rememberScrollState())) {
                         listOf(Color.White, Color.Black, StudioAccent, Color(0xFFFF8B8B.toInt()), Color(0xFF80CFA9.toInt()), Color(0xFF80B9FF.toInt()), Color(0xFFFFD166.toInt())).forEach { color ->
                             Box(Modifier.padding(5.dp).size(34.dp).clip(CircleShape).background(color).clickable {
@@ -318,6 +348,8 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                         ) {
                             Icon(when (layer.kind) { "Text" -> Icons.Default.TextFields; "Image" -> Icons.Default.Image; else -> Icons.Default.Category }, null, tint = StudioAccent)
                             Text(if (layer.kind == "Text") layer.text.take(18) else "${layer.kind} ${layer.id}", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                            IconButton(onClick = { val i = layers.indexOfFirst { it.id == layer.id }; if (i < layers.lastIndex) { val item = layers.removeAt(i); layers.add(i + 1, item) } }) { Icon(Icons.Default.ArrowUpward, "Bring forward") }
+                            IconButton(onClick = { val i = layers.indexOfFirst { it.id == layer.id }; if (i > 0) { val item = layers.removeAt(i); layers.add(i - 1, item) } }) { Icon(Icons.Default.ArrowDownward, "Send backward") }
                             IconButton(onClick = { layers.removeAll { it.id == layer.id }; if (selectedId == layer.id) selectedId = -1 }) { Icon(Icons.Default.Delete, "Delete layer") }
                         }
                     }
@@ -364,4 +396,36 @@ private fun StudioImage(uri: Uri?) {
         }
     }
     if (bitmap != null) Image(bitmap!!.asImageBitmap(), "Image layer", Modifier.width(180.dp).heightIn(max = 220.dp), contentScale = ContentScale.Fit)
+}
+
+
+@Composable
+private fun ColorWheel(onColorSelected: (Color) -> Unit) {
+    Canvas(
+        Modifier.fillMaxWidth().height(190.dp).pointerInput(Unit) {
+            detectTapGestures { point ->
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                val angle = (atan2(point.y - cy, point.x - cx) * 180.0 / PI + 360.0) % 360.0
+                val hsv = floatArrayOf(angle.toFloat(), 0.88f, 0.98f)
+                onColorSelected(Color(android.graphics.Color.HSVToColor(hsv)))
+            }
+        }
+    ) {
+        val diameter = minOf(size.width, size.height) * 0.88f
+        val left = (size.width - diameter) / 2f
+        val top = (size.height - diameter) / 2f
+        for (degree in 0 until 360) {
+            drawArc(
+                color = Color(android.graphics.Color.HSVToColor(floatArrayOf(degree.toFloat(), 0.88f, 0.98f))),
+                startAngle = degree.toFloat(),
+                sweepAngle = 1.4f,
+                useCenter = true,
+                topLeft = androidx.compose.ui.geometry.Offset(left, top),
+                size = androidx.compose.ui.geometry.Size(diameter, diameter)
+            )
+        }
+        drawCircle(color = Color(0xFF20232B.toInt()), radius = diameter * 0.27f)
+        drawCircle(color = Color.White.copy(alpha = 0.9f), radius = diameter * 0.27f, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+    }
 }
