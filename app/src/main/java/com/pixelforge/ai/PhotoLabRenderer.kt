@@ -36,6 +36,7 @@ class PhotoLabRenderer(
 
     fun setBitmap(bitmap: Bitmap?) {
         sourceBitmap = bitmap
+        readyReported = false
         if (bitmap != null && texture != 0) uploadBitmap(bitmap)
     }
 
