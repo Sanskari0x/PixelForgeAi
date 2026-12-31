@@ -181,7 +181,6 @@ fun PhotoLabScreen(
                 var gpuRenderer by remember { mutableStateOf<PhotoLabRenderer?>(null) }
                 var glReady by remember(currentBitmap) { mutableStateOf(false) }
                 currentBitmap?.let { bitmap ->
-                    Image(bitmap.asImageBitmap(), "Photo preview fallback", Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
                         factory = { ctx ->
@@ -205,6 +204,15 @@ fun PhotoLabScreen(
                             view.queueEvent { gpuRenderer?.setBitmap(bitmap) }
                             view.requestRender()
                         }
+                    }
+                    LaunchedEffect(gpuView, cropRotation, cropFlip) {
+                        gpuView?.let { view ->
+                            view.queueEvent { gpuRenderer?.setTransform(cropRotation, cropFlip) }
+                            view.requestRender()
+                        }
+                    }
+                    if (!glReady) {
+                        Image(bitmap.asImageBitmap(), "Photo preview fallback", Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                     }
                     LaunchedEffect(gpuView, exposure, contrast, highlights, shadows, temperature, tint, saturation, hue, hsl, detail, clarity, sharpen, vignette, before) {
                         gpuView?.let { view ->
