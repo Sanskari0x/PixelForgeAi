@@ -210,7 +210,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF0E0E10.toInt())).padding(12.dp), contentAlignment = Alignment.Center) {
             BoxWithConstraints(
                 Modifier.fillMaxWidth().aspectRatio(canvasRatio).shadow(18.dp, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))
-                    .background(if (layers.isEmpty()) Color(0xFFE8E8EA.toInt()) else if (gradient) Brush.linearGradient(listOf(gradientStart, gradientEnd)) else Brush.linearGradient(listOf(background, background)))
+                    .background(if (layers.isEmpty()) Brush.linearGradient(listOf(Color(0xFFE8E8EA.toInt()), Color(0xFFD5D5D8.toInt()))) else if (gradient) Brush.linearGradient(listOf(gradientStart, gradientEnd)) else Brush.linearGradient(listOf(background, background)))
             ) {
                 if (layers.isEmpty()) {
                     Canvas(Modifier.fillMaxSize()) {
