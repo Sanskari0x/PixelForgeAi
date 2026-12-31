@@ -100,6 +100,12 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     var gradient by remember { mutableStateOf(prefs.getBoolean("gradient", false)) }
     var gradientText by remember { mutableStateOf(false) }
     var pickedColor by remember { mutableStateOf(StudioAccent) }
+    var gradientStart by remember { mutableStateOf(Color(0xFFB7A2FF.toInt())) }
+    var gradientEnd by remember { mutableStateOf(Color(0xFF36D8C5.toInt())) }
+    var gradientStop by remember { mutableStateOf("Start") }
+    var gradientTarget by remember { mutableStateOf("Background") }
+    var brightness by remember { mutableFloatStateOf(1f) }
+    var hexDraft by remember { mutableStateOf("#B7A2FF") }
     var fontRefresh by remember { mutableIntStateOf(0) }
     val fontsDir = remember { java.io.File(context.filesDir, "fonts").apply { mkdirs() } }
     val installedFonts = remember(fontRefresh) { fontsDir.listFiles()?.filter { it.isFile && it.extension.lowercase() in listOf("ttf", "otf") }?.sortedBy { it.name.lowercase() } ?: emptyList() }
@@ -150,7 +156,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             })
         }
         prefs.edit().putString("draft", array.toString())
-            .putLong("background", background.toArgb().toLong()).putBoolean("gradient", gradient).apply()
+            .putLong("background", background.toArgb().toLong()).putLong("gradientStart", gradientStart.toArgb().toLong()).putLong("gradientEnd", gradientEnd.toArgb().toLong()).putBoolean("gradient", gradient).apply()
     }
 
     Column(modifier.fillMaxSize().background(StudioInk)) {
@@ -180,7 +186,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF08090B.toInt())).padding(12.dp), contentAlignment = Alignment.Center) {
             BoxWithConstraints(
                 Modifier.fillMaxWidth().aspectRatio(canvasRatio).clip(RoundedCornerShape(8.dp))
-                    .background(if (gradient) Brush.linearGradient(listOf(background, Color(0xFF6654A5.toInt()), Color(0xFF151B2B.toInt()))) else Brush.linearGradient(listOf(background, background)))
+                    .background(if (gradient) Brush.linearGradient(listOf(gradientStart, gradientEnd)) else Brush.linearGradient(listOf(background, background)))
             ) {
                 val canvasWidth = maxWidth
                 val canvasHeight = maxHeight
@@ -213,7 +219,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                             when (layer.kind) {
                                 "Text" -> Text(
                                     layer.text, fontSize = layer.size.sp,
-                                    style = TextStyle(brush = if (layer.textGradient) Brush.linearGradient(listOf(layer.color, Color(0xFF65D6FF.toInt()), Color(0xFFFF82B2.toInt()))) else SolidColor(layer.color)),
+                                    style = TextStyle(brush = if (layer.textGradient) Brush.linearGradient(listOf(gradientStart, gradientEnd)) else SolidColor(layer.color)),
                                     fontWeight = FontWeight(layer.weight),
                                     fontFamily = when {
                                         layer.font.startsWith("/") -> runCatching { FontFamily(Typeface.createFromFile(layer.font)) }.getOrDefault(FontFamily.SansSerif)
