@@ -404,6 +404,13 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                         }
                     }
                 }
+                val focusedLayer = layers.firstOrNull { it.id == selectedId }
+                if (focusedLayer != null && (abs(focusedLayer.x) < .0001f || abs(focusedLayer.y) < .0001f)) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        if (abs(focusedLayer.x) < .0001f) drawLine(Color(0xFF4DA3FF), Offset(size.width / 2f, 0f), Offset(size.width / 2f, size.height), 1.dp.toPx())
+                        if (abs(focusedLayer.y) < .0001f) drawLine(Color(0xFF4DA3FF), Offset(0f, size.height / 2f), Offset(size.width, size.height / 2f), 1.dp.toPx())
+                    }
+                }
                 if (layers.isEmpty()) {
                     Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Default.AddPhotoAlternate, null, tint = StudioAccent, modifier = Modifier.size(34.dp))
