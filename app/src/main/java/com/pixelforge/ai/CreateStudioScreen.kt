@@ -321,7 +321,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         }
 
         Column(
-            Modifier.fillMaxWidth().heightIn(min = 96.dp, max = 132.dp)
+            Modifier.fillMaxWidth().heightIn(min = 96.dp, max = 100.dp)
                 .background(StudioPanel).verticalScroll(rememberScrollState()).padding(12.dp)
         ) {
             when (tab) {
