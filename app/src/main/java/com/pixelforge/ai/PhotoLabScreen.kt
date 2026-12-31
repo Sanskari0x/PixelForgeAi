@@ -254,7 +254,7 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
         }
 
         Column(
-            Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 188.dp)
+            Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 140.dp)
                 .background(LabPanel).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
             when (activeTool) {
