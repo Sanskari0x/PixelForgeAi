@@ -90,7 +90,7 @@ fun PixelForgeApp() {
             }
         ) { padding ->
             when (selected) {
-                "Create" -> DesignWorkspaceScreen(
+                "Create" -> CreateStudioScreen(
                     Modifier.fillMaxSize(),
                     onBack = { selected = "Home" },
                     initialImageUri = posterSourceUri,
