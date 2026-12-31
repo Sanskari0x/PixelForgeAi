@@ -347,15 +347,50 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     } else Text("Select an item first.", color = Color.LightGray)
                 }
                 "Style" -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Gradient background", color = Color.White, modifier = Modifier.weight(1f))
-                        Switch(gradient, { gradient = it })
+                    Text("COLOUR & GRADIENT", color = Color.Gray, fontSize = 10.sp, letterSpacing = 1.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Layer", "Background").forEach { target -> FilterChip(selected = gradientTarget == target, onClick = { gradientTarget = target }, label = { Text(target) }) }
                     }
-                    Text("Apply colour to selected layer, or choose Background.", color = Color.Gray, fontSize = 12.sp)
-                    var colorTarget by remember { mutableStateOf("Layer") }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Layer", "Background").forEach { target -> FilterChip(selected = colorTarget == target, onClick = { colorTarget = target }, label = { Text(target) }) } }
-                    ColorWheel { color -> pickedColor = color; if (colorTarget == "Background" || active == null) background = color else updateLayer(active.id) { it.copy(color = color) } }
-                    Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(28.dp).clip(CircleShape).background(pickedColor)); Spacer(Modifier.width(8.dp)); Text("#%08X".format(pickedColor.toArgb()), color = Color.White, fontSize = 12.sp) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Use gradient", color = Color.White, modifier = Modifier.weight(1f))
+                        Switch(checked = if (gradientTarget == "Background") gradient else (active?.textGradient == true), onCheckedChange = { enabled ->
+                            if (gradientTarget == "Background") gradient = enabled
+                            else if (active?.kind == "Text") updateLayer(active.id) { it.copy(textGradient = enabled) }
+                        })
+                    }
+                    Text("Select a gradient stop, then choose its colour.", color = Color.Gray, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Start", "End").forEach { stop ->
+                            val swatch = if (stop == "Start") gradientStart else gradientEnd
+                            FilterChip(selected = gradientStop == stop, onClick = { gradientStop = stop; pickedColor = swatch; hexDraft = "#%06X".format(0xFFFFFF and swatch.toArgb()) }, label = { Text(stop) }, leadingIcon = { Box(Modifier.size(14.dp).clip(CircleShape).background(swatch)) })
+                        }
+                    }
+                    ColorWheel(brightness = brightness) { color ->
+                        pickedColor = color
+                        hexDraft = "#%06X".format(0xFFFFFF and color.toArgb())
+                        if (gradientTarget == "Background") {
+                            if (gradientStop == "Start") gradientStart = color else gradientEnd = color
+                            if (!gradient) background = color
+                        } else if (active != null && active.kind == "Text" && active.textGradient) {
+                            if (gradientStop == "Start") gradientStart = color else gradientEnd = color
+                        } else if (active != null) updateLayer(active.id) { it.copy(color = color) }
+                        else background = color
+                    }
+                    Text("Brightness", color = Color.White, fontSize = 12.sp)
+                    Slider(value = brightness, onValueChange = { brightness = it }, valueRange = 0.15f..1f)
+                    OutlinedTextField(value = hexDraft, onValueChange = { value ->
+                        hexDraft = value
+                        val raw = value.removePrefix("#")
+                        if (raw.length == 6) raw.toLongOrNull(16)?.let { number ->
+                            val color = Color((0xFF000000L or number).toInt())
+                            pickedColor = color
+                            if (gradientTarget == "Background") { if (gradientStop == "Start") gradientStart = color else gradientEnd = color }
+                            else if (active != null && active.kind == "Text" && active.textGradient) { if (gradientStop == "Start") gradientStart = color else gradientEnd = color }
+                            else if (active != null) updateLayer(active.id) { it.copy(color = color) } else background = color
+                        }
+                    }, label = { Text("HEX colour") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(28.dp).clip(CircleShape).background(pickedColor)); Spacer(Modifier.width(8.dp)); Text("#%06X".format(0xFFFFFF and pickedColor.toArgb()), color = Color.White, fontSize = 12.sp) }
+                    Text("PRESET COLOURS", color = Color.Gray, fontSize = 10.sp)
                     Row(Modifier.horizontalScroll(rememberScrollState())) {
                         listOf(Color.White, Color.Black, StudioAccent, Color(0xFFFF8B8B.toInt()), Color(0xFF80CFA9.toInt()), Color(0xFF80B9FF.toInt()), Color(0xFFFFD166.toInt())).forEach { color ->
                             Box(Modifier.padding(5.dp).size(34.dp).clip(CircleShape).background(color).clickable {
