@@ -85,6 +85,9 @@ fun PhotoLabScreen(
     var hue by remember { mutableFloatStateOf(0f) }
     var hsl by remember { mutableFloatStateOf(1f) }
     var hslChannel by remember { mutableStateOf("Red") }
+    var hslHueShift by remember { mutableFloatStateOf(0f) }
+    var hslSaturationShift by remember { mutableFloatStateOf(0f) }
+    var hslLuminanceShift by remember { mutableFloatStateOf(0f) }
     var whites by remember { mutableFloatStateOf(0f) }
     var blacks by remember { mutableFloatStateOf(0f) }
     var vibrance by remember { mutableFloatStateOf(0f) }
@@ -242,6 +245,20 @@ fun PhotoLabScreen(
                             view.requestRender()
                         }
                     }
+                    LaunchedEffect(gpuView, hslChannel, hslHueShift, hslSaturationShift, hslLuminanceShift) {
+                        gpuView?.let { view ->
+                            val channel = when (hslChannel) {
+                                "Orange" -> 1; "Yellow" -> 2; "Green" -> 3; "Cyan" -> 4
+                                "Blue" -> 5; "Purple" -> 6; "Magenta" -> 7; else -> 0
+                            }
+                            val values = FloatArray(24)
+                            values[channel * 3] = hslHueShift
+                            values[channel * 3 + 1] = hslSaturationShift
+                            values[channel * 3 + 2] = hslLuminanceShift
+                            view.queueEvent { gpuRenderer?.setHslChannels(values) }
+                            view.requestRender()
+                        }
+                    }
                     LaunchedEffect(gpuView, curvePoints) {
                         gpuView?.let { view ->
                             val lut = ToneCurve5Point.rgbLut(curvePoints)
@@ -360,7 +377,9 @@ fun PhotoLabScreen(
                                         .clickable { hslChannel = name })
                                 }
                             }
-                            Text("Adjust Hue and HSL strength for the selected colour family.", color = PhotoMuted, fontSize = 10.sp)
+                            PhotoRuler("Channel hue", hslHueShift, -180f..180f) { hslHueShift = it }
+                            PhotoRuler("Channel saturation", hslSaturationShift, -1f..1f) { hslSaturationShift = it }
+                            PhotoRuler("Channel luminance", hslLuminanceShift, -1f..1f) { hslLuminanceShift = it }
                         }
                         "Curve" -> {
                             Text("RGB TONE CURVE", color = PhotoMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
