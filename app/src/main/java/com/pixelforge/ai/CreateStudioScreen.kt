@@ -244,12 +244,20 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
             Button(onClick = { tab = "Export"; activeTool = "Export" }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB8A9FF.toInt()), contentColor = Color(0xFF17151F.toInt())), contentPadding = PaddingValues(horizontal = 15.dp, vertical = 7.dp)) { Text("Export", fontWeight = FontWeight.Bold) }
         }
 
-        Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF0E0E10.toInt())).padding(12.dp), contentAlignment = Alignment.Center) {
-            BoxWithConstraints(
-                Modifier.fillMaxWidth().aspectRatio(canvasRatio).shadow(18.dp, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))
-                     .background(when { !gradient -> Brush.linearGradient(listOf(background, background)); gradientMode == "Radial" -> Brush.radialGradient(listOf(gradientStart, gradientEnd)); else -> Brush.linearGradient(listOf(gradientStart, gradientEnd)) })
-                    .clickable(interactionSource = null, indication = null) { selectedId = -1; activeTool = null }
-            ) {
+        Box(
+            Modifier.weight(1f).fillMaxWidth().clipToBounds().background(Color(0xFF0E0E10.toInt())).padding(16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                val safeRatio = canvasRatio.coerceAtLeast(0.1f)
+                val artboardWidth = if (maxWidth.value / maxHeight.value > safeRatio) maxHeight * safeRatio else maxWidth
+                val artboardHeight = artboardWidth / safeRatio
+                Box(
+                    Modifier.width(artboardWidth).height(artboardHeight)
+                        .shadow(18.dp, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))
+                        .background(when { !gradient -> Brush.linearGradient(listOf(background, background)); gradientMode == "Radial" -> Brush.radialGradient(listOf(gradientStart, gradientEnd)); else -> Brush.linearGradient(listOf(gradientStart, gradientEnd)) })
+                        .clickable(interactionSource = null, indication = null) { selectedId = -1; activeTool = null }
+                ) {
                 if (layers.isEmpty()) {
                     Canvas(Modifier.fillMaxSize()) {
                         val cell = 18.dp.toPx()
@@ -260,8 +268,8 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                         }
                     }
                 }
-                val canvasWidth = maxWidth
-                val canvasHeight = maxHeight
+                val canvasWidth = artboardWidth
+                val canvasHeight = artboardHeight
                 val density = LocalDensity.current.density
                 layers.filter { it.kind != "Image" || it.uri != null }.forEach { layer ->
                     key(layer.id) {
@@ -340,6 +348,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                             OutlinedButton(onClick = { textDraft = "Your headline"; showTextDialog = true }) { Text("Add text") }
                         }
                     }
+                }
                 }
             }
         }
