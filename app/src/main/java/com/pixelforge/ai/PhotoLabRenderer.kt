@@ -168,6 +168,17 @@ class PhotoLabRenderer(
             uniform sampler2D uTexture;
             uniform float uExposure, uContrast, uHighlights, uShadows, uTemperature;
             uniform float uTint, uSaturation, uHue, uHsl, uClarity, uSharpen, uVignette, uReserved;
+            vec3 rgb2hsv(vec3 c) {
+                vec4 K = vec4(0.0, -1.0/3.0, 2.0/3.0, -1.0);
+                vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+                vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+                float d = q.x - min(q.w, q.y);
+                return vec3(abs(q.z + (q.w-q.y)/(6.0*d+1e-10)), d/(q.x+1e-10), q.x);
+            }
+            vec3 hsv2rgb(vec3 c) {
+                vec3 p = abs(fract(c.xxx + vec3(0.0, 2.0/3.0, 1.0/3.0))*6.0-3.0);
+                return c.z * mix(vec3(1.0), clamp(p-1.0, 0.0, 1.0), c.y);
+            }
             void main() {
                 vec4 src = texture(uTexture, vUv);
                 vec3 c = src.rgb;
@@ -188,17 +199,6 @@ class PhotoLabRenderer(
                 hsv.x = fract(hsv.x + uHue / 360.0);
                 c = hsv2rgb(hsv);
                 fragColor = vec4(clamp(c, 0.0, 1.0), src.a);
-            }
-            vec3 rgb2hsv(vec3 c) {
-                vec4 K = vec4(0.0, -1.0/3.0, 2.0/3.0, -1.0);
-                vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
-                vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
-                float d = q.x - min(q.w, q.y);
-                return vec3(abs(q.z + (q.w-q.y)/(6.0*d+1e-10)), d/(q.x+1e-10), q.x);
-            }
-            vec3 hsv2rgb(vec3 c) {
-                vec3 p = abs(fract(c.xxx + vec3(0.0, 2.0/3.0, 1.0/3.0))*6.0-3.0);
-                return c.z * mix(vec3(1.0), clamp(p-1.0, 0.0, 1.0), c.y);
             }
         """
     }
