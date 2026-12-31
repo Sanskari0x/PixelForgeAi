@@ -24,6 +24,8 @@ class PhotoLabRenderer(
     private var viewWidth = 1
     private var viewHeight = 1
     private var sourceBitmap: Bitmap? = null
+    private var rotationDegrees = 0
+    private var flipHorizontal = false
     private var adjustments = FloatArray(13) { index -> if (index == 1 || index == 6) 1f else 0f }
     private var readyReported = false
 
@@ -37,6 +39,12 @@ class PhotoLabRenderer(
 
     fun setAdjustments(values: FloatArray) {
         adjustments = FloatArray(13) { index -> values.getOrElse(index) { if (index == 1 || index == 6) 1f else 0f } }
+    }
+
+    fun setTransform(rotation: Int, flip: Boolean) {
+        rotationDegrees = ((rotation % 360) + 360) % 360
+        flipHorizontal = flip
+        rebuildAspectFitQuad()
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -75,6 +83,8 @@ class PhotoLabRenderer(
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uTexture"), 0)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uRotation"), rotationDegrees.toFloat())
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFlip"), if (flipHorizontal) 1f else 0f)
         val names = arrayOf(
             "uExposure", "uContrast", "uHighlights", "uShadows", "uTemperature",
             "uTint", "uSaturation", "uHue", "uHsl", "uClarity", "uSharpen",
@@ -105,7 +115,7 @@ class PhotoLabRenderer(
 
     private fun rebuildAspectFitQuad() {
         if (imageWidth <= 0 || imageHeight <= 0) return
-        val imageAspect = imageWidth.toFloat() / imageHeight.toFloat()
+        val imageAspect = if (rotationDegrees % 180 == 90) imageHeight.toFloat() / imageWidth.toFloat() else imageWidth.toFloat() / imageHeight.toFloat()
         val viewAspect = viewWidth.toFloat() / viewHeight.toFloat()
         val xScale: Float
         val yScale: Float
@@ -166,6 +176,7 @@ class PhotoLabRenderer(
             in vec2 vUv;
             out vec4 fragColor;
             uniform sampler2D uTexture;
+            uniform float uRotation, uFlip;
             uniform float uExposure, uContrast, uHighlights, uShadows, uTemperature;
             uniform float uTint, uSaturation, uHue, uHsl, uClarity, uSharpen, uVignette, uReserved;
             vec3 rgb2hsv(vec3 c) {
@@ -180,7 +191,12 @@ class PhotoLabRenderer(
                 return c.z * mix(vec3(1.0), clamp(p-1.0, 0.0, 1.0), c.y);
             }
             void main() {
-                vec4 src = texture(uTexture, vUv);
+                vec2 sampleUv = vUv - 0.5;
+                if (uFlip > 0.5) sampleUv.x = -sampleUv.x;
+                if (uRotation > 45.0 && uRotation < 135.0) sampleUv = vec2(sampleUv.y, -sampleUv.x);
+                else if (uRotation > 135.0 && uRotation < 225.0) sampleUv = -sampleUv;
+                else if (uRotation > 225.0 && uRotation < 315.0) sampleUv = vec2(-sampleUv.y, sampleUv.x);
+                vec4 src = texture(uTexture, sampleUv + 0.5);
                 vec3 c = src.rgb;
                 c *= exp2(uExposure);
                 float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
