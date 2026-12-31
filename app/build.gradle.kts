@@ -49,5 +49,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("androidx.palette:palette-ktx:1.0.0")
+    // Google Play services downloads the on-device subject segmentation model on demand.
+    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
