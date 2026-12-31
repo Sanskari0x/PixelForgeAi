@@ -355,7 +355,7 @@ class PhotoLabRenderer(
                     vec3 n2 = texture(uTexture, vUv - vec2(0.0015, 0.0)).rgb;
                     c = mix(c, (c + n1 + n2) / 3.0, clamp(uDenoise, 0.0, 1.0) * 0.65);
                 }
-                float maskAlpha = 1.0;
+                float maskAlpha = 0.0;
                 if (uMaskType == 1) {
                     vec2 axis = uMaskGeometry.zw - uMaskGeometry.xy;
                     vec2 normal = normalize(vec2(-axis.y, axis.x) + vec2(1e-6));
