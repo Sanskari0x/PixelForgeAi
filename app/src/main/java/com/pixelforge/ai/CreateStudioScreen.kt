@@ -129,6 +129,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     val canvasRatio = when (canvasPreset) { "Square 1:1" -> 1f; "Story 9:16" -> 9f / 16f; "Landscape 16:9" -> 16f / 9f; "A4 Print" -> 0.707f; else -> 4f / 5f }
     var background by remember { mutableStateOf(Color(prefs.getLong("background", 0xFF20232B).toInt())) }
     var gradient by remember { mutableStateOf(prefs.getBoolean("gradient", false)) }
+    var gradientMode by remember { mutableStateOf("Linear") }
     var gradientText by remember { mutableStateOf(false) }
     var pickedColor by remember { mutableStateOf(StudioAccent) }
     var gradientStart by remember { mutableStateOf(Color(prefs.getLong("gradientStart", 0xFFB7A2FF).toInt())) }
@@ -237,7 +238,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF0E0E10.toInt())).padding(12.dp), contentAlignment = Alignment.Center) {
             BoxWithConstraints(
                 Modifier.fillMaxWidth().aspectRatio(canvasRatio).shadow(18.dp, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))
-                     .background(if (gradient) Brush.linearGradient(listOf(gradientStart, gradientEnd)) else Brush.linearGradient(listOf(background, background)))
+                     .background(when { !gradient -> Brush.linearGradient(listOf(background, background)); gradientMode == "Radial" -> Brush.radialGradient(listOf(gradientStart, gradientEnd)); else -> Brush.linearGradient(listOf(gradientStart, gradientEnd)) })
                     .pointerInput(Unit) { detectTapGestures(onTap = { selectedId = -1; activeTool = null }) }
             ) {
                 if (layers.isEmpty()) {
@@ -341,7 +342,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                         activeTool = action
                         when (action) {
                             "Edit Text", "Font", "Spacing", "Shadow", "Align" -> tab = "Text"
-                            "Fill Color", "Gradient", "Color", "Border", "Radius", "Opacity" -> tab = "Style"
+                            "Fill Color", "Gradient", "Color", "Border", "Radius", "Opacity" -> { tab = "Style"; gradientTarget = "Layer" }
                             "Adjust", "AI Cutout", "Masking", "Filters", "Crop" -> tab = "Grade"
                             "Delete" -> { saveHistory(); layers.removeAll { it.id == active.id }; selectedId = -1; activeTool = null }
                         }
@@ -481,6 +482,13 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     Text("COLOUR & GRADIENT", color = Color.Gray, fontSize = 10.sp, letterSpacing = 1.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Layer", "Background").forEach { target -> FilterChip(selected = gradientTarget == target, onClick = { gradientTarget = target }, label = { Text(target) }) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf("Solid", "Linear", "Radial").forEach { mode ->
+                            FilterChip(selected = if (mode == "Solid") !gradient else gradient && gradientMode == mode,
+                                onClick = { gradient = mode != "Solid"; gradientMode = if (mode == "Solid") gradientMode else mode },
+                                label = { Text(mode, fontSize = 10.sp) })
+                        }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Use gradient", color = Color.White, modifier = Modifier.weight(1f))
@@ -641,6 +649,8 @@ private fun StudioImage(uri: Uri?) {
 
 @Composable
 private fun ColorWheel(brightness: Float, onColorSelected: (Color) -> Unit) {
+    var wheelHue by remember { mutableFloatStateOf(270f) }
+    var wheelSaturation by remember { mutableFloatStateOf(.8f) }
     Canvas(Modifier.fillMaxWidth().height(208.dp).pointerInput(brightness) {
         detectDragGestures(onDragStart = { point ->
             val dx = point.x - size.width / 2f
@@ -648,6 +658,7 @@ private fun ColorWheel(brightness: Float, onColorSelected: (Color) -> Unit) {
             val hue = ((atan2(dy, dx) * 180.0 / PI + 360.0) % 360.0).toFloat()
             val radius = minOf(size.width, size.height) * 0.43f
             val saturation = (kotlin.math.sqrt(dx * dx + dy * dy) / radius).coerceIn(0f, 1f)
+            wheelHue = hue; wheelSaturation = saturation
             onColorSelected(Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, brightness))))
         }, onDrag = { change, _ ->
             val dx = change.position.x - size.width / 2f
@@ -655,6 +666,7 @@ private fun ColorWheel(brightness: Float, onColorSelected: (Color) -> Unit) {
             val hue = ((atan2(dy, dx) * 180.0 / PI + 360.0) % 360.0).toFloat()
             val radius = minOf(size.width, size.height) * 0.43f
             val saturation = (kotlin.math.sqrt(dx * dx + dy * dy) / radius).coerceIn(0f, 1f)
+            wheelHue = hue; wheelSaturation = saturation
             onColorSelected(Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, brightness))))
         })
     }) {
@@ -666,6 +678,11 @@ private fun ColorWheel(brightness: Float, onColorSelected: (Color) -> Unit) {
         }
         drawCircle(color = Color.White.copy(alpha = 0.96f), radius = diameter * 0.27f)
         drawCircle(color = Color(0xFF20232B.toInt()), radius = diameter * 0.22f)
-        drawCircle(color = Color.White.copy(alpha = 0.9f), radius = diameter * 0.27f, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+        val reticleRadius = diameter * .48f * wheelSaturation
+        val reticleAngle = wheelHue * PI / 180.0
+        val reticle = Offset(size.width / 2f + kotlin.math.cos(reticleAngle).toFloat() * reticleRadius,
+            size.height / 2f + kotlin.math.sin(reticleAngle).toFloat() * reticleRadius)
+        drawCircle(Color.White, radius = 7.dp.toPx(), center = reticle, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+        drawCircle(Color.Black, radius = 2.5.dp.toPx(), center = reticle)
     }
 }
