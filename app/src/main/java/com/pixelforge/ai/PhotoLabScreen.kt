@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
@@ -372,12 +373,43 @@ private fun LabAction(label: String, icon: androidx.compose.ui.graphics.vector.I
 
 @Composable
 private fun LabSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onValue: (Float) -> Unit, suffix: String = "") {
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var lastTick by remember(label) { mutableIntStateOf(Int.MIN_VALUE) }
+    val reset = when {
+        range.start <= 0f && range.endInclusive >= 0f -> 0f
+        range.start <= 1f && range.endInclusive >= 1f -> 1f
+        else -> (range.start + range.endInclusive) / 2f
+    }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, color = Color.White, fontSize = 12.sp)
             Text(String.format("%.2f", value) + suffix, color = LabMuted, fontSize = 11.sp)
         }
-        Slider(value = value, onValueChange = onValue, valueRange = range, modifier = Modifier.height(30.dp))
+        Box(Modifier.fillMaxWidth().height(34.dp).pointerInput(range) {
+            detectTapGestures(onDoubleTap = {
+                onValue(reset)
+                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+            })
+        }) {
+            Canvas(Modifier.fillMaxWidth().height(18.dp).align(Alignment.Center)) {
+                for (i in 0 until 41) {
+                    val x = size.width * i / 40f
+                    val major = i % 5 == 0
+                    drawLine(LabMuted.copy(alpha = if (major) .75f else .3f),
+                        Offset(x, if (major) 1.dp.toPx() else 5.dp.toPx()),
+                        Offset(x, if (major) 13.dp.toPx() else 9.dp.toPx()),
+                        if (major) 1.2.dp.toPx() else .7.dp.toPx())
+                }
+            }
+            Slider(value = value, onValueChange = { next ->
+                val tick = (next * 20f).roundToInt()
+                if (tick != lastTick) {
+                    lastTick = tick
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                }
+                onValue(next)
+            }, valueRange = range, modifier = Modifier.fillMaxWidth().align(Alignment.Center))
+        }
     }
 }
 
