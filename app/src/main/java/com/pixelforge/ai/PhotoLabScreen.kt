@@ -160,7 +160,7 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
                     contentDescription = "Photo preview",
                     contentScale = ContentScale.Fit,
                     colorFilter = ColorFilter.colorMatrix(ColorMatrix(previewMatrix)),
-                    modifier = Modifier.fillMaxSize().padding(10.dp).graphicsLayer { rotationZ = rotation.toFloat(); scaleX = if (flipped) -1f else 1f }
+                    modifier = Modifier.fillMaxSize().padding(10.dp).graphicsLayer { rotationZ = rotation.toFloat(); scaleX = if (flipped) -1f else 1f; if (blur > 0f && Build.VERSION.SDK_INT >= 31) renderEffect = android.graphics.RenderEffect.createBlurEffect(blur, blur, android.graphics.Shader.TileMode.CLAMP).asComposeRenderEffect() }
                 )
             }
         }
