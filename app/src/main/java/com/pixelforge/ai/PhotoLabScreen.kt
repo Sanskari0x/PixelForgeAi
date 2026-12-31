@@ -254,7 +254,8 @@ fun PhotoLabScreen(
                                     if (before) 0f else temperature, if (before) 0f else tint,
                                     if (before) 1f else saturation, if (before) 0f else hue,
                                     if (before) 1f else hsl, if (before) 0f else clarity,
-                                    if (before) 0f else sharpen, if (before) 0f else vignette, 0f
+                                    if (before) 0f else sharpen, if (before) 0f else vignette,
+                                    when (hslChannel) { "Orange" -> 1f; "Yellow" -> 2f; "Green" -> 3f; "Cyan" -> 4f; "Blue" -> 5f; "Purple" -> 6f; "Magenta" -> 7f; else -> 0f }
                                 ))
                             }
                             view.requestRender()
