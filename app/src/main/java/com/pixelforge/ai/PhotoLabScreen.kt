@@ -146,6 +146,7 @@ fun PhotoLabScreen(
                 }
             } else {
                 var gpuView by remember { mutableStateOf<GLSurfaceView?>(null) }
+                var gpuRenderer by remember { mutableStateOf<PhotoShaderRenderer?>(null) }
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
@@ -153,6 +154,7 @@ fun PhotoLabScreen(
                             setEGLContextClientVersion(3)
                             preserveEGLContextOnPause = true
                             val shaderRenderer = PhotoShaderRenderer()
+                            gpuRenderer = shaderRenderer
                             setRenderer(shaderRenderer)
                             renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
                             gpuView = this
@@ -163,8 +165,8 @@ fun PhotoLabScreen(
                         gpuView = view
                         val bitmap = currentBitmap
                         view.queueEvent {
-                            (view.getTag(R.id.photo_shader_renderer) as? PhotoShaderRenderer)?.setBitmap(bitmap)
-                            (view.getTag(R.id.photo_shader_renderer) as? PhotoShaderRenderer)?.setParameters(
+                            gpuRenderer?.setBitmap(bitmap)
+                            gpuRenderer?.setParameters(
                                 if (before) 0f else exposure, if (before) 1f else contrast,
                                 if (before) 0f else highlights, if (before) 0f else shadows,
                                 if (before) 0f else temperature, if (before) 0f else tint,
@@ -178,7 +180,7 @@ fun PhotoLabScreen(
                 LaunchedEffect(gpuView, currentBitmap, exposure, contrast, highlights, shadows, temperature, tint, saturation, detail, hue, hsl, before) {
                     gpuView?.let { view ->
                         view.queueEvent {
-                            val renderer = view.getTag(R.id.photo_shader_renderer) as? PhotoShaderRenderer
+                            val renderer = gpuRenderer
                             renderer?.setParameters(
                                 if (before) 0f else exposure, if (before) 1f else contrast,
                                 if (before) 0f else highlights, if (before) 0f else shadows,
@@ -331,7 +333,17 @@ private class PhotoShaderRenderer : Renderer {
     private fun upload(source: Bitmap) {
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
-        android.opengl.GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA, source, 0)
+        val pixels = IntArray(source.width * source.height)
+        source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
+        val bytes = ByteBuffer.allocateDirect(pixels.size * 4).order(ByteOrder.nativeOrder())
+        pixels.forEach { pixel ->
+            bytes.put(((pixel shr 16) and 0xFF).toByte())
+            bytes.put(((pixel shr 8) and 0xFF).toByte())
+            bytes.put((pixel and 0xFF).toByte())
+            bytes.put(((pixel ushr 24) and 0xFF).toByte())
+        }
+        bytes.position(0)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA16F, source.width, source.height, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, bytes)
     }
 
     private fun floatBuffer(data: FloatArray): FloatBuffer =
