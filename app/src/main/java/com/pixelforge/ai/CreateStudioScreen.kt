@@ -17,6 +17,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -31,16 +32,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
-private val StudioInk = Color(0xFF101114)
-private val StudioPanel = Color(0xFF1A1C21)
-private val StudioAccent = Color(0xFFB7A2FF)
+private val StudioInk = Color(0xFF101114.toInt())
+private val StudioPanel = Color(0xFF1A1C21.toInt())
+private val StudioAccent = Color(0xFFB7A2FF.toInt())
 
 private data class StudioLayer(
     val id: Int,
     val kind: String,
     val text: String = "",
     val shape: String = "Rectangle",
-    val color: Color = Color(0xFFB7A2FF),
+    val color: Color = Color(0xFFB7A2FF.toInt()),
     val uri: Uri? = null,
     val x: Float = 0f,
     val y: Float = 0f,
@@ -68,7 +69,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                 StudioLayer(
                     id = o.optInt("id"), kind = o.optString("kind"),
                     text = o.optString("text"), shape = o.optString("shape", "Rectangle"),
-                    color = Color(o.optLong("color", 0xFFB7A2FF).toULong()),
+                    color = Color(o.optLong("color", 0xFFB7A2FF).toInt()),
                     uri = o.optString("uri").takeIf { it.isNotBlank() }?.let(Uri::parse),
                     x = o.optDouble("x").toFloat(), y = o.optDouble("y").toFloat(),
                     scale = o.optDouble("scale", 1.0).toFloat(),
@@ -85,7 +86,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     var nextId by remember { mutableIntStateOf((restored.maxOfOrNull { it.id } ?: 0) + 1) }
     var selectedId by remember { mutableIntStateOf(restored.firstOrNull()?.id ?: -1) }
     var tab by remember { mutableStateOf("Add") }
-    var background by remember { mutableStateOf(Color(prefs.getLong("background", 0xFF20232B).toULong())) }
+    var background by remember { mutableStateOf(Color(prefs.getLong("background", 0xFF20232B).toInt())) }
     var gradient by remember { mutableStateOf(prefs.getBoolean("gradient", false)) }
     var textDraft by remember { mutableStateOf("Your headline") }
     var showTextDialog by remember { mutableStateOf(false) }
@@ -114,7 +115,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         layers.forEach { layer ->
             array.put(JSONObject().apply {
                 put("id", layer.id); put("kind", layer.kind); put("text", layer.text)
-                put("shape", layer.shape); put("color", layer.color.value.toLong())
+                put("shape", layer.shape); put("color", layer.color.toArgb().toLong())
                 put("uri", layer.uri?.toString() ?: "")
                 put("x", layer.x.toDouble()); put("y", layer.y.toDouble())
                 put("scale", layer.scale.toDouble()); put("rotation", layer.rotation.toDouble())
@@ -123,7 +124,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             })
         }
         prefs.edit().putString("draft", array.toString())
-            .putLong("background", background.value.toLong()).putBoolean("gradient", gradient).apply()
+            .putLong("background", background.toArgb().toLong()).putBoolean("gradient", gradient).apply()
     }
 
     Column(modifier.fillMaxSize().background(StudioInk)) {
@@ -142,10 +143,10 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             IconButton(onClick = { layers.clear(); selectedId = -1 }) { Icon(Icons.Default.DeleteSweep, "Clear design", tint = Color.White) }
         }
 
-        Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF08090B)).padding(12.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF08090B.toInt())).padding(12.dp), contentAlignment = Alignment.Center) {
             BoxWithConstraints(
                 Modifier.fillMaxWidth().aspectRatio(4f / 5f).clip(RoundedCornerShape(8.dp))
-                    .background(if (gradient) Brush.linearGradient(listOf(background, Color(0xFF6654A5), Color(0xFF151B2B))) else Brush.linearGradient(listOf(background, background)))
+                    .background(if (gradient) Brush.linearGradient(listOf(background, Color(0xFF6654A5.toInt()), Color(0xFF151B2B.toInt()))) else Brush.linearGradient(listOf(background, background)))
             ) {
                 val canvasWidth = maxWidth
                 val canvasHeight = maxHeight
@@ -221,7 +222,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     else -> Icons.Default.Layers
                 }
                 Column(
-                    Modifier.width(74.dp).clip(RoundedCornerShape(12.dp)).background(if (tab == name) Color(0xFF30313A) else Color.Transparent).clickable { tab = name }.padding(vertical = 8.dp, horizontal = 5.dp),
+                    Modifier.width(74.dp).clip(RoundedCornerShape(12.dp)).background(if (tab == name) Color(0xFF30313A.toInt()) else Color.Transparent).clickable { tab = name }.padding(vertical = 8.dp, horizontal = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(icon, null, tint = if (tab == name) StudioAccent else Color.LightGray)
@@ -299,7 +300,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     }
                     Text("Choose a colour for the selected item, or the background.", color = Color.Gray, fontSize = 12.sp)
                     Row(Modifier.horizontalScroll(rememberScrollState())) {
-                        listOf(Color.White, Color.Black, StudioAccent, Color(0xFFFF8B8B), Color(0xFF80CFA9), Color(0xFF80B9FF), Color(0xFFFFD166)).forEach { color ->
+                        listOf(Color.White, Color.Black, StudioAccent, Color(0xFFFF8B8B.toInt()), Color(0xFF80CFA9.toInt()), Color(0xFF80B9FF.toInt()), Color(0xFFFFD166.toInt())).forEach { color ->
                             Box(Modifier.padding(5.dp).size(34.dp).clip(CircleShape).background(color).clickable {
                                 if (active != null) updateLayer(active.id) { it.copy(color = color) } else background = color
                             })
@@ -311,7 +312,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     layers.forEach { layer ->
                         Row(
                             Modifier.fillMaxWidth().padding(vertical = 3.dp)
-                                .background(if (selectedId == layer.id) Color(0xFF30313A) else Color(0xFF22242A), RoundedCornerShape(8.dp))
+                                .background(if (selectedId == layer.id) Color(0xFF30313A.toInt()) else Color(0xFF22242A.toInt()), RoundedCornerShape(8.dp))
                                 .clickable { selectedId = layer.id }.padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
