@@ -193,9 +193,16 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
             if (changed != layers[index]) { saveHistory(); layers[index] = changed }
         }
     }
-    fun moveLayer(id: Int, x: Float, y: Float) {
+    fun moveLayerBy(id: Int, dx: Float, dy: Float): Pair<Boolean, Boolean> {
         val index = layers.indexOfFirst { it.id == id }
-        if (index >= 0) layers[index] = layers[index].copy(x = x, y = y)
+        if (index < 0) return false to false
+        val old = layers[index]
+        val nextX = (old.x + dx).coerceIn(-2.5f, 2.5f)
+        val nextY = (old.y + dy).coerceIn(-2.5f, 2.5f)
+        val snapX = abs(nextX) < .014f
+        val snapY = abs(nextY) < .014f
+        layers[index] = old.copy(x = if (snapX) 0f else nextX, y = if (snapY) 0f else nextY)
+        return snapX to snapY
     }
 
     val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -306,16 +313,16 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                                         onDragStart = { selectedId = layer.id },
                                         onDrag = { change, drag ->
                                             change.consume()
-                                            val nextX = (layer.x + drag.x / density / canvasWidth.value).coerceIn(-2.5f, 2.5f)
-                                            val nextY = (layer.y + drag.y / density / canvasHeight.value).coerceIn(-2.5f, 2.5f)
-                                            val snapX = abs(nextX) < .014f
-                                            val snapY = abs(nextY) < .014f
+                                            val (snapX, snapY) = moveLayerBy(
+                                                layer.id,
+                                                drag.x / density / canvasWidth.value,
+                                                drag.y / density / canvasHeight.value
+                                            )
                                             if ((snapX && !snappedX) || (snapY && !snappedY)) {
                                                 hapticFeedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                                             }
                                             snappedX = snapX
                                             snappedY = snapY
-                                            moveLayer(layer.id, if (snapX) 0f else nextX, if (snapY) 0f else nextY)
                                         }
                                     )
                                 }
