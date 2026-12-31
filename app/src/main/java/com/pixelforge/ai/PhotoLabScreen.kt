@@ -219,6 +219,21 @@ fun PhotoLabScreen(
                         },
                         update = { view -> gpuView = view }
                     )
+                    if (activeTab == "Masking" && maskEnabled) {
+                        MaskingCanvasOverlay(
+                            modifier = Modifier.fillMaxSize(),
+                            mask = activeMask,
+                            onMaskChange = { activeMask = it },
+                            onBrushStroke = { points, radius, erase ->
+                                points.lastOrNull()?.let { point ->
+                                    gpuView?.let { view ->
+                                        view.queueEvent { gpuRenderer?.stampBrush(point.x, point.y, radius, erase) }
+                                        view.requestRender()
+                                    }
+                                }
+                            }
+                        )
+                    }
                     LaunchedEffect(gpuView, bitmap) {
                         gpuView?.let { view ->
                             view.queueEvent { gpuRenderer?.setBitmap(bitmap) }
