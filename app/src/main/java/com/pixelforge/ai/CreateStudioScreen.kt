@@ -55,6 +55,7 @@ private data class StudioLayer(
 )
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("pixel_forge_studio", 0) }
