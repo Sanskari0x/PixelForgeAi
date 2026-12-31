@@ -26,6 +26,7 @@ class PhotoLabRenderer(
     private var sourceBitmap: Bitmap? = null
     private var rotationDegrees = 0
     private var flipHorizontal = false
+    private var cropAspectRatio = 0f
     private var adjustments = FloatArray(13) { index -> if (index == 1 || index == 6) 1f else 0f }
     private var colorGrades = FloatArray(9)
     private var readyReported = false
@@ -40,6 +41,11 @@ class PhotoLabRenderer(
 
     fun setAdjustments(values: FloatArray) {
         adjustments = FloatArray(13) { index -> values.getOrElse(index) { if (index == 1 || index == 6) 1f else 0f } }
+    }
+
+    fun setCropAspectRatio(ratio: Float) {
+        cropAspectRatio = if (ratio > 0f) ratio else 0f
+        rebuildAspectFitQuad()
     }
 
     fun setColorGrades(values: FloatArray) {
@@ -90,6 +96,9 @@ class PhotoLabRenderer(
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uTexture"), 0)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uRotation"), rotationDegrees.toFloat())
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFlip"), if (flipHorizontal) 1f else 0f)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uCropRatio"), cropAspectRatio)
+        val sourceAspect = if (imageWidth > 0 && imageHeight > 0) imageWidth.toFloat() / imageHeight.toFloat() else 1f
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uImageAspect"), if (rotationDegrees % 180 == 90) 1f / sourceAspect else sourceAspect)
         val names = arrayOf(
             "uExposure", "uContrast", "uHighlights", "uShadows", "uTemperature",
             "uTint", "uSaturation", "uHue", "uHsl", "uClarity", "uSharpen",
@@ -123,7 +132,8 @@ class PhotoLabRenderer(
 
     private fun rebuildAspectFitQuad() {
         if (imageWidth <= 0 || imageHeight <= 0) return
-        val imageAspect = if (rotationDegrees % 180 == 90) imageHeight.toFloat() / imageWidth.toFloat() else imageWidth.toFloat() / imageHeight.toFloat()
+        val sourceAspect = if (rotationDegrees % 180 == 90) imageHeight.toFloat() / imageWidth.toFloat() else imageWidth.toFloat() / imageHeight.toFloat()
+        val imageAspect = if (cropAspectRatio > 0f) cropAspectRatio else sourceAspect
         val viewAspect = viewWidth.toFloat() / viewHeight.toFloat()
         val xScale: Float
         val yScale: Float
@@ -184,7 +194,7 @@ class PhotoLabRenderer(
             in vec2 vUv;
             out vec4 fragColor;
             uniform sampler2D uTexture;
-            uniform float uRotation, uFlip;
+            uniform float uRotation, uFlip, uCropRatio, uImageAspect;
             uniform vec3 uShadowGrade, uMidtoneGrade, uHighlightGrade;
             uniform float uExposure, uContrast, uHighlights, uShadows, uTemperature;
             uniform float uTint, uSaturation, uHue, uHsl, uClarity, uSharpen, uVignette, uReserved;
@@ -200,7 +210,17 @@ class PhotoLabRenderer(
                 return c.z * mix(vec3(1.0), clamp(p-1.0, 0.0, 1.0), c.y);
             }
             void main() {
-                vec2 sampleUv = vUv - 0.5;
+                vec2 displayUv = vUv;
+                if (uCropRatio > 0.0) {
+                    if (uCropRatio > uImageAspect) {
+                        float visibleY = uImageAspect / uCropRatio;
+                        displayUv.y = (1.0 - visibleY) * 0.5 + displayUv.y * visibleY;
+                    } else {
+                        float visibleX = uCropRatio / uImageAspect;
+                        displayUv.x = (1.0 - visibleX) * 0.5 + displayUv.x * visibleX;
+                    }
+                }
+                vec2 sampleUv = displayUv - 0.5;
                 if (uFlip > 0.5) sampleUv.x = -sampleUv.x;
                 if (uRotation > 45.0 && uRotation < 135.0) sampleUv = vec2(sampleUv.y, -sampleUv.x);
                 else if (uRotation > 135.0 && uRotation < 225.0) sampleUv = -sampleUv;
