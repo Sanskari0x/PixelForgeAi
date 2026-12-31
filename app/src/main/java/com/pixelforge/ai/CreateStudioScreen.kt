@@ -100,8 +100,8 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     var gradient by remember { mutableStateOf(prefs.getBoolean("gradient", false)) }
     var gradientText by remember { mutableStateOf(false) }
     var pickedColor by remember { mutableStateOf(StudioAccent) }
-    var gradientStart by remember { mutableStateOf(Color(0xFFB7A2FF.toInt())) }
-    var gradientEnd by remember { mutableStateOf(Color(0xFF36D8C5.toInt())) }
+    var gradientStart by remember { mutableStateOf(Color(prefs.getLong("gradientStart", 0xFFB7A2FF).toInt())) }
+    var gradientEnd by remember { mutableStateOf(Color(prefs.getLong("gradientEnd", 0xFF36D8C5).toInt())) }
     var gradientStop by remember { mutableStateOf("Start") }
     var gradientTarget by remember { mutableStateOf("Background") }
     var brightness by remember { mutableFloatStateOf(1f) }
@@ -393,8 +393,12 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     Text("PRESET COLOURS", color = Color.Gray, fontSize = 10.sp)
                     Row(Modifier.horizontalScroll(rememberScrollState())) {
                         listOf(Color.White, Color.Black, StudioAccent, Color(0xFFFF8B8B.toInt()), Color(0xFF80CFA9.toInt()), Color(0xFF80B9FF.toInt()), Color(0xFFFFD166.toInt())).forEach { color ->
-                            Box(Modifier.padding(5.dp).size(34.dp).clip(CircleShape).background(color).clickable {
-                                if (active != null) updateLayer(active.id) { it.copy(color = color) } else background = color
+                            Box(Modifier.padding(5.dp).size(34.dp).clip(CircleShape).background(color).border(if (pickedColor == color) 2.dp else 0.dp, Color.White, CircleShape).clickable {
+                                pickedColor = color
+                                hexDraft = "#%06X".format(0xFFFFFF and color.toArgb())
+                                if (gradientTarget == "Background") { if (gradientStop == "Start") gradientStart = color else gradientEnd = color; if (!gradient) background = color }
+                                else if (active != null && active.kind == "Text" && active.textGradient) { if (gradientStop == "Start") gradientStart = color else gradientEnd = color }
+                                else if (active != null) updateLayer(active.id) { it.copy(color = color) } else background = color
                             })
                         }
                     }
