@@ -197,7 +197,7 @@ class PhotoLabRenderer(
             uniform float uRotation, uFlip, uCropRatio, uImageAspect;
             uniform vec3 uShadowGrade, uMidtoneGrade, uHighlightGrade;
             uniform float uExposure, uContrast, uHighlights, uShadows, uTemperature;
-            uniform float uTint, uSaturation, uHue, uHsl, uClarity, uSharpen, uVignette, uReserved;
+            uniform float uTint, uSaturation, uHue, uHsl, uClarity, uSharpen, uVignette, uHslChannel;
             vec3 rgb2hsv(vec3 c) {
                 vec4 K = vec4(0.0, -1.0/3.0, 2.0/3.0, -1.0);
                 vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
