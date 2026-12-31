@@ -257,9 +257,16 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
                     LabSlider("Shadows", shadows, -1f..1f, { shadows = it })
                 }
                 "Color" -> {
+                    Text("BASIC COLOR", color = LabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     LabSlider("Saturation", saturation, 0f..2f, { saturation = it })
                     LabSlider("Temperature", warmth, -1f..1f, { warmth = it })
                     LabSlider("Tint", tint, -1f..1f, { tint = it })
+                    Divider(color = LabMuted.copy(alpha = .25f))
+                    Text("HSL & COLOR BALANCE", color = LabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    LabSlider("Hue", hue, -180f..180f, { hue = it }, " deg")
+                    LabSlider("HSL saturation", hslSaturation, 0f..2f, { hslSaturation = it })
+                    LabSlider("Luminance", luminance, -1f..1f, { luminance = it })
+                    Divider(color = LabMuted.copy(alpha = .25f))
                     Text("3-WAY COLOR GRADING", color = LabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     LabSlider("Shadows tint", shadowGrade, -1f..1f, { shadowGrade = it })
                     LabSlider("Midtones tint", midtoneGrade, -1f..1f, { midtoneGrade = it })
