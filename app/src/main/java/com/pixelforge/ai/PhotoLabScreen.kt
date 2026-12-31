@@ -463,15 +463,44 @@ private fun PhotoGradeWheel(label: String, color: Color, onColorChange: (Color) 
 private fun PhotoRuler(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     var previousTick by remember(label) { mutableIntStateOf(Int.MIN_VALUE) }
-    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+    fun valueAt(x: Float, width: Float): Float =
+        (range.start + (x / width.coerceAtLeast(1f)).coerceIn(0f, 1f) * (range.endInclusive - range.start))
+    Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, color = Color.White, fontSize = 12.sp)
             Text(String.format("%.2f", value), color = PhotoMuted, fontSize = 10.sp)
         }
-        Slider(value = value, onValueChange = {
-            val tick = (it * 20).toInt()
-            if (tick != previousTick) { previousTick = tick; haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove) }
-            onChange(it)
-        }, valueRange = range, modifier = Modifier.height(28.dp))
+        Canvas(Modifier.fillMaxWidth().height(34.dp)
+            .pointerInput(range) {
+                detectTapGestures(
+                    onTap = { point -> onChange(valueAt(point.x, size.width.toFloat())) },
+                    onDoubleTap = { onChange(if (range.start <= 0f && range.endInclusive >= 0f) 0f else 1f.coerceIn(range)) }
+                )
+            }
+            .pointerInput(range) {
+                detectDragGestures { change, _ ->
+                    change.consume()
+                    val next = valueAt(change.position.x, size.width.toFloat())
+                    val tick = (next * 40f).toInt()
+                    if (tick != previousTick) {
+                        previousTick = tick
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    }
+                    onChange(next)
+                }
+            }) {
+            val centerY = size.height * .55f
+            val count = 41
+            for (i in 0 until count) {
+                val x = size.width * i / (count - 1f)
+                val major = i % 5 == 0
+                drawLine(Color(0xFF666674), Offset(x, centerY - if (major) 10f else 5f),
+                    Offset(x, centerY + if (major) 2f else 0f), strokeWidth = if (major) 1.4f else 1f)
+            }
+            val fraction = ((value - range.start) / (range.endInclusive - range.start).coerceAtLeast(.0001f)).coerceIn(0f, 1f)
+            val x = fraction * size.width
+            drawLine(PhotoAccent, Offset(x, 1f), Offset(x, size.height), strokeWidth = 2.5f)
+            drawCircle(PhotoAccent, 4.dp.toPx(), Offset(x, centerY))
+        }
     }
 }
