@@ -648,14 +648,14 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                 horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 val actions = when (active.kind) {
                     "Image" -> listOf("Adjust", "AI Cutout", "Masking", "Filters", "Crop", "Opacity", "Delete")
-                    "Text" -> listOf("Edit Text", "Font", "Color", "Spacing", "Shadow", "Align", "Delete")
+                    "Text" -> listOf("Edit Text", "Font", "Curve", "Color", "Spacing", "Shadow", "Align", "Delete")
                     else -> listOf("Fill Color", "Gradient", "Border", "Radius", "Opacity", "Delete")
                 }
                 actions.forEach { action ->
                     TextButton(onClick = {
                         activeTool = action
                         when (action) {
-                            "Edit Text", "Font", "Spacing", "Shadow", "Align" -> tab = "Text"
+                            "Edit Text", "Font", "Curve", "Spacing", "Shadow", "Align" -> tab = "Text"
                             "Color", "Fill Color", "Gradient", "Border", "Radius", "Opacity" -> { tab = "Style"; gradientTarget = "Layer" }
                             "Adjust", "AI Cutout", "Masking", "Filters", "Crop" -> tab = "Grade"
                             "Delete" -> { saveHistory(); layers.removeAll { it.id == active.id }; selectedId = -1; activeTool = null }
