@@ -160,6 +160,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
     var textDraft by remember { mutableStateOf("Your headline") }
     var showTextDialog by remember { mutableStateOf(false) }
     val active = layers.firstOrNull { it.id == selectedId }
+    LaunchedEffect(selectedId) { activeTool = null }
 
     LaunchedEffect(active?.uri) {
         val imageUri = active?.uri
@@ -757,7 +758,7 @@ private fun StudioImage(uri: Uri?) {
 private fun ColorWheel(brightness: Float, onColorSelected: (Color) -> Unit) {
     var wheelHue by remember { mutableFloatStateOf(270f) }
     var wheelSaturation by remember { mutableFloatStateOf(.8f) }
-    Canvas(Modifier.fillMaxWidth().height(208.dp).pointerInput(brightness) {
+    Canvas(Modifier.size(116.dp).pointerInput(brightness) {
         detectDragGestures(onDragStart = { point ->
             val dx = point.x - size.width / 2f
             val dy = point.y - size.height / 2f
