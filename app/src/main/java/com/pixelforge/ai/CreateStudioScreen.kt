@@ -314,8 +314,8 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                     Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Default.AddPhotoAlternate, null, tint = StudioAccent, modifier = Modifier.size(34.dp))
                         Spacer(Modifier.height(8.dp))
-                        Text("Your canvas starts here", color = Color(0xFF24242A.toInt()), fontWeight = FontWeight.SemiBold)
-                        Text("Add an image or start with text", color = Color(0xFF55555D.toInt()), fontSize = 11.sp)
+                        Text("Your canvas starts here", color = Color(0xFFF1EDFF.toInt()), fontWeight = FontWeight.SemiBold)
+                        Text("Add an image or start with text", color = Color(0xFFB8B5C2.toInt()), fontSize = 11.sp)
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { imagePicker.launch(arrayOf("image/*")) }) { Text("+ Add image") }
