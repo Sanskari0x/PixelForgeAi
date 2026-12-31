@@ -216,6 +216,19 @@ fun PhotoLabScreen(
                             view.requestRender()
                         }
                     }
+                    LaunchedEffect(gpuView, cropRatio) {
+                        val ratio = when (cropRatio) {
+                            "1:1" -> 1f
+                            "4:5" -> 4f / 5f
+                            "9:16" -> 9f / 16f
+                            "16:9" -> 16f / 9f
+                            else -> 0f
+                        }
+                        gpuView?.let { view ->
+                            view.queueEvent { gpuRenderer?.setCropAspectRatio(ratio) }
+                            view.requestRender()
+                        }
+                    }
                     LaunchedEffect(gpuView, shadowGrade, midtoneGrade, highlightGrade, before) {
                         gpuView?.let { view ->
                             view.queueEvent {
