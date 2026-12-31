@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun PixelForgeApp() {
     var selected by remember { mutableStateOf("Home") }
+    var posterSourceUri by remember { mutableStateOf<Uri?>(null) }
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -91,7 +92,9 @@ fun PixelForgeApp() {
             when (selected) {
                 "Create" -> DesignWorkspaceScreen(
                     Modifier.fillMaxSize(),
-                    onBack = { selected = "Home" }
+                    onBack = { selected = "Home" },
+                    initialImageUri = posterSourceUri,
+                    onInitialImageConsumed = { posterSourceUri = null }
                 )
 
                 "Projects" -> PlaceholderScreen(
@@ -106,7 +109,11 @@ fun PixelForgeApp() {
                     Modifier.padding(padding)
                 )
 
-                "Photo Lab" -> PhotoLabScreen(Modifier.fillMaxSize(), onBack = { selected = "Home" })
+                "Photo Lab" -> PhotoLabScreen(
+                    Modifier.fillMaxSize(),
+                    onBack = { selected = "Home" },
+                    onSendToPoster = { uri -> posterSourceUri = uri; selected = "Create" }
+                )
 
                 else -> HomeScreen(
                     Modifier.padding(padding),
