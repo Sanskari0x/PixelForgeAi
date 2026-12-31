@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.*
@@ -221,7 +222,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") }
             Column(Modifier.weight(1f)) {
                 Text("CREATE STUDIO", color = Color.Gray, fontSize = 10.sp, letterSpacing = 2.sp)
-                Text("Design workspace", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Workspace", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
             }
             IconButton(onClick = { undoEdit() }, enabled = undoStack.isNotEmpty()) { Icon(Icons.Default.Undo, "Undo", tint = if (undoStack.isNotEmpty()) Color.White else Color.Gray) }
             IconButton(onClick = { redoEdit() }, enabled = redoStack.isNotEmpty()) { Icon(Icons.Default.Redo, "Redo", tint = if (redoStack.isNotEmpty()) Color.White else Color.Gray) }
@@ -277,7 +278,16 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                                     )
                                 }
                                 .clickable { selectedId = layer.id }
-                                .then(if (selectedId == layer.id) Modifier.border(1.dp, StudioAccent, RoundedCornerShape(4.dp)) else Modifier)
+                                .then(if (selectedId == layer.id) Modifier
+                                    .border(1.dp, StudioAccent, RoundedCornerShape(4.dp))
+                                    .drawBehind {
+                                        val r = 4.dp.toPx()
+                                        val points = listOf(Offset(0f, 0f), Offset(size.width, 0f), Offset(0f, size.height), Offset(size.width, size.height))
+                                        points.forEach { drawCircle(StudioAccent, r, it) }
+                                        val handle = Offset(size.width / 2f, size.height + 17.dp.toPx())
+                                        drawLine(StudioAccent, Offset(size.width / 2f, size.height), handle, 1.dp.toPx())
+                                        drawCircle(StudioAccent, 4.dp.toPx(), handle)
+                                    } else Modifier)
                                 .padding(5.dp)
                         ) {
                             when (layer.kind) {
@@ -323,52 +333,6 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                             OutlinedButton(onClick = { textDraft = "Your headline"; showTextDialog = true }) { Text("Add text") }
                         }
                     }
-                }
-            }
-        }
-
-        if (active != null) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)
-                .clip(RoundedCornerShape(18.dp)).background(Color(0xFF222229.toInt()))
-                .border(1.dp, Color(0xFF32323C.toInt()), RoundedCornerShape(18.dp))
-                .horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                val actions = when (active.kind) {
-                    "Image" -> listOf("Adjust", "AI Cutout", "Masking", "Filters", "Crop", "Opacity", "Delete")
-                    "Text" -> listOf("Edit Text", "Font", "Color", "Spacing", "Shadow", "Align", "Delete")
-                    else -> listOf("Fill Color", "Gradient", "Border", "Radius", "Opacity", "Delete")
-                }
-                actions.forEach { action ->
-                    TextButton(onClick = {
-                        activeTool = action
-                        when (action) {
-                            "Edit Text", "Font", "Spacing", "Shadow", "Align" -> tab = "Text"
-                            "Fill Color", "Gradient", "Color", "Border", "Radius", "Opacity" -> { tab = "Style"; gradientTarget = "Layer" }
-                            "Adjust", "AI Cutout", "Masking", "Filters", "Crop" -> tab = "Grade"
-                            "Delete" -> { saveHistory(); layers.removeAll { it.id == active.id }; selectedId = -1; activeTool = null }
-                        }
-                    }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) {
-                        Text(action, color = if (action == "Delete") Color(0xFFFF8585.toInt()) else StudioAccent, fontSize = 11.sp, maxLines = 1)
-                    }
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth().background(StudioPanel).horizontalScroll(rememberScrollState()).padding(vertical = 3.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly) {
-            listOf("Add", "Text", "Canvas", "Grade", "Layers").forEach { name ->
-                val icon = when (name) {
-                    "Add" -> Icons.Default.AddCircleOutline
-                    "Text" -> Icons.Default.TextFields
-                    "Canvas" -> Icons.Default.CropFree
-                    "Grade" -> Icons.Default.Tune
-                    else -> Icons.Default.Layers
-                }
-                Column(
-                    Modifier.width(66.dp).clip(RoundedCornerShape(12.dp)).background(if (tab == name) Color(0xFF30313A.toInt()) else Color.Transparent).clickable { tab = if (name == "Canvas") "Canvas" else name; activeTool = null; if (name == "Canvas") showCanvasMenu = true }.padding(vertical = 7.dp, horizontal = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(icon, null, tint = if (tab == name) StudioAccent else Color.LightGray)
-                    Text(name, color = if (tab == name) StudioAccent else Color.LightGray, fontSize = 10.sp)
                 }
             }
         }
@@ -581,6 +545,53 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                 }
             }
         }
+
+        if (active != null) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)
+                .clip(RoundedCornerShape(18.dp)).background(Color(0xFF222229.toInt()))
+                .border(1.dp, Color(0xFF32323C.toInt()), RoundedCornerShape(18.dp))
+                .horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                val actions = when (active.kind) {
+                    "Image" -> listOf("Adjust", "AI Cutout", "Masking", "Filters", "Crop", "Opacity", "Delete")
+                    "Text" -> listOf("Edit Text", "Font", "Color", "Spacing", "Shadow", "Align", "Delete")
+                    else -> listOf("Fill Color", "Gradient", "Border", "Radius", "Opacity", "Delete")
+                }
+                actions.forEach { action ->
+                    TextButton(onClick = {
+                        activeTool = action
+                        when (action) {
+                            "Edit Text", "Font", "Spacing", "Shadow", "Align" -> tab = "Text"
+                            "Fill Color", "Gradient", "Color", "Border", "Radius", "Opacity" -> { tab = "Style"; gradientTarget = "Layer" }
+                            "Adjust", "AI Cutout", "Masking", "Filters", "Crop" -> tab = "Grade"
+                            "Delete" -> { saveHistory(); layers.removeAll { it.id == active.id }; selectedId = -1; activeTool = null }
+                        }
+                    }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) {
+                        Text(action, color = if (action == "Delete") Color(0xFFFF8585.toInt()) else StudioAccent, fontSize = 11.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().background(StudioPanel).navigationBarsPadding().horizontalScroll(rememberScrollState()).padding(vertical = 3.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly) {
+            listOf("Add", "Text", "Canvas", "Grade", "Layers").forEach { name ->
+                val icon = when (name) {
+                    "Add" -> Icons.Default.AddCircleOutline
+                    "Text" -> Icons.Default.TextFields
+                    "Canvas" -> Icons.Default.CropFree
+                    "Grade" -> Icons.Default.Tune
+                    else -> Icons.Default.Layers
+                }
+                Column(
+                    Modifier.width(66.dp).clip(RoundedCornerShape(12.dp)).background(if (tab == name) Color(0xFF30313A.toInt()) else Color.Transparent).clickable { tab = if (name == "Canvas") "Canvas" else name; activeTool = null; if (name == "Canvas") showCanvasMenu = true }.padding(vertical = 7.dp, horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(icon, null, tint = if (tab == name) StudioAccent else Color.LightGray)
+                    Text(name, color = if (tab == name) StudioAccent else Color.LightGray, fontSize = 10.sp)
+                }
+            }
+        }
+
     }
 
     if (showTextDialog) {
