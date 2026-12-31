@@ -66,6 +66,10 @@ fun PhotoLabScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var gpuView by remember { mutableStateOf<GLSurfaceView?>(null) }
+    var gpuRenderer by remember { mutableStateOf<PhotoLabRenderer?>(null) }
+    val subjectMasker = remember { SubjectMasker() }
+    DisposableEffect(subjectMasker) { onDispose { subjectMasker.close() } }
     var currentBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var currentUri by remember { mutableStateOf<Uri?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -197,8 +201,6 @@ fun PhotoLabScreen(
                     if (loading) CircularProgressIndicator(Modifier.padding(top = 12.dp), color = PhotoAccent)
                 }
             } else {
-                var gpuView by remember { mutableStateOf<GLSurfaceView?>(null) }
-                var gpuRenderer by remember { mutableStateOf<PhotoLabRenderer?>(null) }
                 var glReady by remember(currentBitmap) { mutableStateOf(false) }
                 currentBitmap?.let { bitmap ->
                     AndroidView(
@@ -250,10 +252,10 @@ fun PhotoLabScreen(
                         gpuView?.let { view ->
                             view.queueEvent {
                                 gpuRenderer?.setProControls(floatArrayOf(whites, blacks, vibrance, denoise, vignetteFeather, activeMask.feather,
-                                    when (activeMask.kind) { AdjustmentMaskLayer.Kind.LINEAR -> 1f; AdjustmentMaskLayer.Kind.RADIAL -> 2f; AdjustmentMaskLayer.Kind.BRUSH -> 3f; else -> 0f },
+                                    when (activeMask.kind) { AdjustmentMaskLayer.Kind.LINEAR -> 1f; AdjustmentMaskLayer.Kind.RADIAL -> 2f; AdjustmentMaskLayer.Kind.BRUSH, AdjustmentMaskLayer.Kind.AI_SUBJECT, AdjustmentMaskLayer.Kind.AI_BACKGROUND -> 3f; else -> 0f },
                                     if (activeMask.invert) 1f else 0f, 1f, 0f, 0f))
                                 gpuRenderer?.setMaskGeometry(
-                                    when (activeMask.kind) { AdjustmentMaskLayer.Kind.LINEAR -> 1; AdjustmentMaskLayer.Kind.RADIAL -> 2; AdjustmentMaskLayer.Kind.BRUSH -> 3; else -> 0 },
+                                    when (activeMask.kind) { AdjustmentMaskLayer.Kind.LINEAR -> 1; AdjustmentMaskLayer.Kind.RADIAL -> 2; AdjustmentMaskLayer.Kind.BRUSH, AdjustmentMaskLayer.Kind.AI_SUBJECT, AdjustmentMaskLayer.Kind.AI_BACKGROUND -> 3; else -> 0 },
                                     activeMask.start.x, activeMask.start.y, activeMask.end.x, activeMask.end.y, activeMask.feather, activeMask.invert
                                 )
                             }
@@ -412,15 +414,30 @@ fun PhotoLabScreen(
                             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf("Linear", "Radial", "Brush", "AI Subject", "AI Background").forEach { label ->
                                     AssistChip(onClick = {
-                                        activeMask = activeMask.copy(kind = when (label) {
+                                        val kind = when (label) {
                                             "Radial" -> AdjustmentMaskLayer.Kind.RADIAL
                                             "Brush" -> AdjustmentMaskLayer.Kind.BRUSH
                                             "AI Subject" -> AdjustmentMaskLayer.Kind.AI_SUBJECT
                                             "AI Background" -> AdjustmentMaskLayer.Kind.AI_BACKGROUND
                                             else -> AdjustmentMaskLayer.Kind.LINEAR
-                                        })
+                                        }
+                                        activeMask = activeMask.copy(kind = kind, invert = label == "AI Background")
                                         maskEnabled = true
-                                        status = "$label mask selected"
+                                        if (label == "AI Subject" || label == "AI Background") {
+                                            val source = currentBitmap
+                                            if (source != null) scope.launch {
+                                                status = "Generating $label mask…"
+                                                val mask = withContext(Dispatchers.Default) { subjectMasker.foregroundMask(source) }
+                                                gpuView?.let { view ->
+                                                    view.queueEvent {
+                                                        gpuRenderer?.setMaskBitmap(mask)
+                                                        gpuRenderer?.setMaskGeometry(3, .25f, .5f, .75f, .5f, activeMask.feather, label == "AI Background")
+                                                    }
+                                                    view.requestRender()
+                                                }
+                                                status = "$label mask ready"
+                                            }
+                                        } else status = "$label mask selected"
                                     }, label = { Text(label) })
                                 }
                             }
