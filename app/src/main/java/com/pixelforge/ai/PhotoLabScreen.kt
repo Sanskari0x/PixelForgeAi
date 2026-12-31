@@ -139,19 +139,20 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
         )
     }
 
-    Column(
-        modifier.fillMaxSize().background(LabInk).padding(horizontal = 16.dp)
-    ) {
+    var activeTool by remember { mutableStateOf("Looks") }
+    var intensityVisible by remember { mutableStateOf(true) }
+
+    Column(modifier.fillMaxSize().background(LabInk)) {
         Row(
-            Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp),
+            Modifier.fillMaxWidth().background(LabPanel).padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text("PHOTO LAB", color = LabMuted, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
-                Text("Professional editor", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text("PIXELFORGE  /  PHOTO LAB", color = LabMuted, fontSize = 10.sp, letterSpacing = 1.5.sp)
+                Text("Edit photo", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
             }
             IconButton(onClick = { picker.launch(arrayOf("image/*")) }) {
-                Icon(Icons.Default.AddPhotoAlternate, "Open photo", tint = LabAccent)
+                Icon(Icons.Default.AddPhotoAlternate, "Choose photo", tint = LabAccent)
             }
             IconButton(onClick = {
                 resetLab(
@@ -160,26 +161,27 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
                     onRotation = { rotation = it }, onFlip = { flipped = it },
                     onCrop = { squareCrop = it }
                 )
-                status = "Adjustments reset"
+                filterName = "Original"; filterIntensity = .65f
+                tint = 0f; highlights = 0f; shadows = 0f; blur = 0f
+                status = "Edits reset"
             }, enabled = source != null) {
                 Icon(Icons.Default.RestartAlt, "Reset edits", tint = Color.White)
             }
         }
 
         Box(
-            Modifier.weight(1f).fillMaxWidth().background(Color(0xFF08090B), RoundedCornerShape(14.dp)),
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
+                .background(Color(0xFF08090B), RoundedCornerShape(16.dp)),
             contentAlignment = Alignment.Center
         ) {
             if (source == null) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.AddPhotoAlternate, null, tint = LabAccent, modifier = Modifier.size(46.dp))
+                    Icon(Icons.Default.AddPhotoAlternate, null, tint = LabAccent, modifier = Modifier.size(48.dp))
                     Spacer(Modifier.height(12.dp))
-                    Text("Bring your photo to life", color = Color.White, fontWeight = FontWeight.SemiBold)
-                    Text("Your images stay on your device", color = LabMuted, fontSize = 12.sp)
+                    Text("Choose a photo to begin", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("Your image stays on this device", color = LabMuted, fontSize = 12.sp)
                     Spacer(Modifier.height(14.dp))
-                    Button(onClick = { picker.launch(arrayOf("image/*")) }) {
-                        Text("Open photo")
-                    }
+                    Button(onClick = { picker.launch(arrayOf("image/*")) }) { Text("Choose photo") }
                 }
             } else {
                 androidx.compose.foundation.Image(
@@ -187,55 +189,96 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
                     contentDescription = "Photo preview",
                     contentScale = ContentScale.Fit,
                     colorFilter = ColorFilter.colorMatrix(ColorMatrix(previewMatrix)),
-                    modifier = Modifier.fillMaxSize().padding(10.dp).graphicsLayer { rotationZ = rotation.toFloat(); scaleX = if (flipped) -1f else 1f; if (blur > 0f && Build.VERSION.SDK_INT >= 31) renderEffect = android.graphics.RenderEffect.createBlurEffect(blur, blur, android.graphics.Shader.TileMode.CLAMP).asComposeRenderEffect() }
+                    modifier = Modifier.fillMaxSize().padding(8.dp).graphicsLayer {
+                        rotationZ = rotation.toFloat()
+                        scaleX = if (flipped) -1f else 1f
+                        if (blur > 0f && Build.VERSION.SDK_INT >= 31)
+                            renderEffect = android.graphics.RenderEffect.createBlurEffect(blur, blur, android.graphics.Shader.TileMode.CLAMP).asComposeRenderEffect()
+                    }
                 )
             }
+            if (saving) CircularProgressIndicator(Modifier.align(Alignment.TopEnd).padding(12.dp).size(22.dp), strokeWidth = 2.dp)
         }
 
         Row(
-            Modifier.fillMaxWidth().padding(vertical = 9.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Modifier.fillMaxWidth().background(LabPanel).horizontalScroll(rememberScrollState())
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            LabAction("Rotate", Icons.Default.RotateRight, source != null, Modifier.weight(1f)) { rotation = (rotation + 90) % 360 }
-            LabAction("Flip", Icons.Default.Flip, source != null, Modifier.weight(1f)) { flipped = !flipped }
-            LabAction(if (squareCrop) "Free crop" else "Square", Icons.Default.Crop, source != null, Modifier.weight(1f)) { squareCrop = !squareCrop }
-            LabAction("Export", Icons.Default.Download, source != null && !saving, Modifier.weight(1f)) {
-                val input = source
-                if (input != null) {
-                    saving = true
-                    scope.launch {
-                        val result = withContext(Dispatchers.IO) {
-                            exportPhoto(context, input, previewMatrix, rotation, flipped, squareCrop)
-                        }
-                        saving = false
-                        status = result ?: "Export failed. Please try again."
-                    }
+            listOf(
+                Triple("Looks", Icons.Default.AutoAwesome, "Looks"),
+                Triple("Light", Icons.Default.Brightness6, "Light"),
+                Triple("Color", Icons.Default.Palette, "Color"),
+                Triple("Transform", Icons.Default.CropRotate, "Transform")
+            ).forEach { (label, icon, key) ->
+                Column(
+                    Modifier.width(78.dp).clickable { activeTool = key }.padding(vertical = 5.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(icon, null, tint = if (activeTool == key) LabAccent else LabMuted)
+                    Text(label, color = if (activeTool == key) LabAccent else Color.LightGray, fontSize = 11.sp)
                 }
             }
         }
 
-        Text("LOOKS · FILTER INTENSITY", color = LabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("Original", "Vivid", "Matte", "Fade", "Mono", "Cool", "Golden").forEach { preset ->
-                FilterChip(selected = filterName == preset, onClick = { filterName = preset }, label = { Text(preset, fontSize = 11.sp) })
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = 172.dp, max = 260.dp)
+                .background(LabPanel).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp)
+        ) {
+            when (activeTool) {
+                "Looks" -> {
+                    Text("FILTER PRESETS", color = LabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf("Original", "Vivid", "Matte", "Fade", "Mono", "Cool", "Golden").forEach { preset ->
+                            FilterChip(selected = filterName == preset, onClick = { filterName = preset }, label = { Text(preset, fontSize = 11.sp) })
+                        }
+                    }
+                    LabSlider("Strength", filterIntensity, 0f..1f, { filterIntensity = it })
+                }
+                "Light" -> {
+                    LabSlider("Exposure", brightness, -1f..1f, { brightness = it }, " EV")
+                    LabSlider("Contrast", contrast, 0f..2f, { contrast = it })
+                    LabSlider("Highlights", highlights, -1f..1f, { highlights = it })
+                    LabSlider("Shadows", shadows, -1f..1f, { shadows = it })
+                }
+                "Color" -> {
+                    LabSlider("Saturation", saturation, 0f..2f, { saturation = it })
+                    LabSlider("Temperature", warmth, -1f..1f, { warmth = it })
+                    LabSlider("Tint", tint, -1f..1f, { tint = it })
+                    LabSlider("Blur preview", blur, 0f..18f, { blur = it }, " px")
+                }
+                else -> {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LabAction("Rotate", Icons.Default.RotateRight, source != null, Modifier.weight(1f)) { rotation = (rotation + 90) % 360 }
+                        LabAction("Flip", Icons.Default.Flip, source != null, Modifier.weight(1f)) { flipped = !flipped }
+                        LabAction(if (squareCrop) "Square on" else "Square crop", Icons.Default.Crop, source != null, Modifier.weight(1f)) { squareCrop = !squareCrop }
+                    }
+                    Text("Rotate, flip or export a centered square crop.", color = LabMuted, fontSize = 11.sp)
+                }
             }
-        }
-        LabSlider("Filter strength", filterIntensity, 0f..1f, { filterIntensity = it })
-        Text("COLOR GRADING & EFFECTS", color = LabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        LabSlider("Tint · green / magenta", tint, -1f..1f, { tint = it })
-        LabSlider("Highlights", highlights, -1f..1f, { highlights = it })
-        LabSlider("Shadows", shadows, -1f..1f, { shadows = it })
-        LabSlider("Optical preview blur", blur, 0f..18f, { blur = it }, " px")
-
-        Text("LIGHT & COLOR", color = LabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        Spacer(Modifier.height(6.dp))
-        LabSlider("Exposure", brightness, -1f..1f, { brightness = it }, "EV")
-        LabSlider("Contrast", contrast, 0f..2f, { contrast = it })
-        LabSlider("Saturation", saturation, 0f..2f, { saturation = it })
-        LabSlider("Temperature", warmth, -1f..1f, { warmth = it })
-        Row(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(status, color = LabMuted, fontSize = 11.sp, modifier = Modifier.weight(1f))
-            if (saving) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(status, color = LabMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                OutlinedButton(
+                    onClick = {
+                        val input = source
+                        if (input != null && !saving) {
+                            saving = true
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) { exportPhoto(context, input, previewMatrix, rotation, flipped, squareCrop) }
+                                saving = false
+                                status = result ?: "Export failed. Please try again."
+                            }
+                        }
+                    },
+                    enabled = source != null && !saving,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                ) {
+                    Icon(Icons.Default.Download, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("Export", fontSize = 12.sp)
+                }
+            }
         }
     }
 }
