@@ -66,7 +66,7 @@ fun ProColorStudioCard(
                 fun pick(point: Offset) {
                     val dx = point.x - size.width / 2f
                     val dy = point.y - size.height / 2f
-                    val radius = size.minDimension / 2f
+                    val radius = minOf(size.width, size.height) / 2f
                     val sat = (sqrt(dx * dx + dy * dy) / radius).coerceIn(0f, 1f)
                     val hue = ((atan2(dy, dx) * 180f / Math.PI.toFloat()) + 360f) % 360f
                     onColorChange(Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, sat, brightness.coerceIn(0f, 1f)))))
@@ -75,7 +75,7 @@ fun ProColorStudioCard(
             }.pointerInput(brightness) {
                 detectDragGestures { change, _ -> change.consume(); val p = change.position
                     val dx = p.x - size.width / 2f; val dy = p.y - size.height / 2f
-                    val sat = (sqrt(dx * dx + dy * dy) / (size.minDimension / 2f)).coerceIn(0f, 1f)
+                    val sat = (sqrt(dx * dx + dy * dy) / (minOf(size.width, size.height) / 2f)).coerceIn(0f, 1f)
                     val hue = ((atan2(dy, dx) * 180f / Math.PI.toFloat()) + 360f) % 360f
                     onColorChange(Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, sat, brightness.coerceIn(0f, 1f)))))
                 }
