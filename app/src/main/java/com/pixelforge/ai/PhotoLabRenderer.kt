@@ -102,7 +102,7 @@ class PhotoLabRenderer(
         val names = arrayOf(
             "uExposure", "uContrast", "uHighlights", "uShadows", "uTemperature",
             "uTint", "uSaturation", "uHue", "uHsl", "uClarity", "uSharpen",
-            "uVignette", "uReserved"
+            "uVignette", "uHslChannel"
         )
         names.forEachIndexed { index, name ->
             GLES30.glUniform1f(GLES30.glGetUniformLocation(program, name), adjustments[index])
@@ -229,7 +229,7 @@ class PhotoLabRenderer(
                 vec3 c = src.rgb;
                 c *= exp2(uExposure);
                 float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-                c = mix(vec3(l), c, uSaturation * uHsl);
+                c = mix(vec3(l), c, uSaturation);
                 c = (c - 0.5) * uContrast + 0.5;
                 c += uTemperature * vec3(0.08, 0.0, -0.08) + uTint * vec3(0.0, 0.06, 0.0);
                 c += uHighlights * max(l - 0.5, 0.0) * 0.35;
@@ -248,6 +248,19 @@ class PhotoLabRenderer(
                 c = mix(c, c + (c - vec3(l)) * uClarity * 0.35, uClarity);
                 vec3 hsv = rgb2hsv(clamp(c, 0.0, 1.0));
                 hsv.x = fract(hsv.x + uHue / 360.0);
+                float channelCenter = 0.0;
+                if (uHslChannel < 0.5) channelCenter = 0.0;
+                else if (uHslChannel < 1.5) channelCenter = 0.0833;
+                else if (uHslChannel < 2.5) channelCenter = 0.1667;
+                else if (uHslChannel < 3.5) channelCenter = 0.3333;
+                else if (uHslChannel < 4.5) channelCenter = 0.5;
+                else if (uHslChannel < 5.5) channelCenter = 0.5833;
+                else if (uHslChannel < 6.5) channelCenter = 0.75;
+                else channelCenter = 0.9167;
+                float hueDistance = abs(hsv.x - channelCenter);
+                hueDistance = min(hueDistance, 1.0 - hueDistance);
+                float channelMask = 1.0 - smoothstep(0.045, 0.12, hueDistance);
+                hsv.y *= mix(1.0, uHsl, channelMask);
                 c = hsv2rgb(hsv);
                 fragColor = vec4(clamp(c, 0.0, 1.0), src.a);
             }
