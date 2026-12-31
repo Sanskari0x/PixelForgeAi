@@ -279,15 +279,23 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
                     LabSlider("Temperature", warmth, -1f..1f, { warmth = it })
                     LabSlider("Tint", tint, -1f..1f, { tint = it })
                     Divider(color = LabMuted.copy(alpha = .25f))
-                    Text("HSL & COLOR BALANCE", color = LabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    LabSlider("Hue", hue, -180f..180f, { hue = it }, " deg")
-                    LabSlider("HSL saturation", hslSaturation, 0f..2f, { hslSaturation = it })
-                    LabSlider("Luminance", luminance, -1f..1f, { luminance = it })
+                    Text("HSL MIXER · 8 CHANNELS", color = LabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    LabSlider("Master hue", hue, -180f..180f, { hue = it }, " deg")
+                    LabSlider("Master saturation", hslSaturation, 0f..2f, { hslSaturation = it })
+                    LabSlider("Master luminance", luminance, -1f..1f, { luminance = it })
+                    listOf("Red", "Orange", "Yellow", "Green", "Cyan", "Blue", "Purple", "Magenta").forEachIndexed { index, channel ->
+                        LabSlider(channel, hslChannels[index], -1f..1f, { hslChannels[index] = it })
+                    }
                     Divider(color = LabMuted.copy(alpha = .25f))
-                    Text("3-WAY COLOR GRADING", color = LabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    LabSlider("Shadows tint", shadowGrade, -1f..1f, { shadowGrade = it })
-                    LabSlider("Midtones tint", midtoneGrade, -1f..1f, { midtoneGrade = it })
-                    LabSlider("Highlights tint", highlightGrade, -1f..1f, { highlightGrade = it })
+                    Text("3-WAY COLOR GRADING", color = LabMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        LabGradeWheel("Shadows", shadowWheel, Modifier.weight(1f)) { shadowWheel = it }
+                        LabGradeWheel("Midtones", midtoneWheel, Modifier.weight(1f)) { midtoneWheel = it }
+                        LabGradeWheel("Highlights", highlightWheel, Modifier.weight(1f)) { highlightWheel = it }
+                    }
+                    LabSlider("Shadows balance", shadowGrade, -1f..1f, { shadowGrade = it })
+                    LabSlider("Midtones balance", midtoneGrade, -1f..1f, { midtoneGrade = it })
+                    LabSlider("Highlights balance", highlightGrade, -1f..1f, { highlightGrade = it })
                     LabSlider("Blur preview", blur, 0f..18f, { blur = it }, " px")
                 }
                 else -> {
@@ -323,6 +331,32 @@ fun PhotoLabScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LabGradeWheel(label: String, selected: Color, modifier: Modifier = Modifier, onColor: (Color) -> Unit) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(Modifier.size(72.dp).pointerInput(Unit) {
+            detectDragGestures(onDragStart = { p ->
+                val dx = p.x - size.width / 2f
+                val dy = p.y - size.height / 2f
+                val angle = ((kotlin.math.atan2(dy, dx) * 180.0 / Math.PI + 360.0) % 360.0).toFloat()
+                onColor(Color(android.graphics.Color.HSVToColor(floatArrayOf(angle, 0.8f, 1f))))
+            }, onDrag = { change, _ ->
+                val dx = change.position.x - size.width / 2f
+                val dy = change.position.y - size.height / 2f
+                val angle = ((kotlin.math.atan2(dy, dx) * 180.0 / Math.PI + 360.0) % 360.0).toFloat()
+                onColor(Color(android.graphics.Color.HSVToColor(floatArrayOf(angle, 0.8f, 1f))))
+            })
+        }) {
+            val ring = size.minDimension * .88f
+            for (degree in 0 until 360 step 3) {
+                drawArc(Color(android.graphics.Color.HSVToColor(floatArrayOf(degree.toFloat(), .85f, 1f))), degree.toFloat(), 4f, false, topLeft = Offset((size.width-ring)/2f, (size.height-ring)/2f), size = Size(ring, ring), style = Stroke(width = 9.dp.toPx()))
+            }
+            drawCircle(selected, radius = size.minDimension * .22f)
+        }
+        Text(label, color = Color.White, fontSize = 10.sp, maxLines = 1)
     }
 }
 
