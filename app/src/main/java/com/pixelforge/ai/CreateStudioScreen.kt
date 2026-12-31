@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.zIndex
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.roundToInt
@@ -75,6 +77,8 @@ private data class StudioLayer(
 @OptIn(ExperimentalMaterial3Api::class)
 fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initialImageUri: Uri? = null, onInitialImageConsumed: () -> Unit = {}) {
     val context = LocalContext.current
+    val fontDownloadScope = rememberCoroutineScope()
+    var fontDownloadStatus by remember { mutableStateOf("") }
     val prefs = remember { context.getSharedPreferences("pixel_forge_studio", 0) }
     val restored = remember {
         runCatching {
@@ -409,8 +413,30 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                                 }
                             }
                         }
-                        OutlinedButton(onClick = { fontPicker.launch(arrayOf("font/ttf", "font/otf", "application/x-font-ttf", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Download, null); Spacer(Modifier.width(6.dp)); Text("Import / download TTF or OTF font") }
-                        Text("${installedFonts.size} custom fonts installed", color = Color.Gray, fontSize = 11.sp)
+                        OutlinedButton(onClick = { fontPicker.launch(arrayOf("font/ttf", "font/otf", "application/x-font-ttf", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.FileDownload, null); Spacer(Modifier.width(6.dp)); Text("Import .TTF / .OTF") }
+                        Text("GOOGLE FONTS · DOWNLOAD FOR OFFLINE USE", color = Color.Gray, fontSize = 10.sp, letterSpacing = .5.sp)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 5.dp)) {
+                            items(FontRepository.catalog) { font ->
+                                AssistChip(
+                                    onClick = {
+                                        fontDownloadStatus = "Downloading ${font.displayName}…"
+                                        fontDownloadScope.launch {
+                                            runCatching { FontRepository.download(context, font) }
+                                                .onSuccess { file ->
+                                                    fontRefresh++
+                                                    updateLayer(active.id) { it.copy(font = file.absolutePath) }
+                                                    fontDownloadStatus = "${font.displayName} ready offline"
+                                                }
+                                                .onFailure { error -> fontDownloadStatus = "Download failed: ${error.message ?: "network error"}" }
+                                        }
+                                    },
+                                    label = { Text(font.displayName, fontSize = 10.sp) },
+                                    leadingIcon = { Icon(Icons.Default.Download, null, modifier = Modifier.size(14.dp)) }
+                                )
+                            }
+                        }
+                        if (fontDownloadStatus.isNotBlank()) Text(fontDownloadStatus, color = StudioAccent, fontSize = 10.sp)
+                        Text("${installedFonts.size} custom fonts installed · available offline", color = Color.Gray, fontSize = 11.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) { Text("Gradient text fill", Modifier.weight(1f), color = Color.White); Switch(checked = active.textGradient, onCheckedChange = { v -> updateLayer(active.id) { it.copy(textGradient = v) } }) }
                         Text("FONT WEIGHT", color = Color.Gray, fontSize = 10.sp)
                         var weightExpanded by remember { mutableStateOf(false) }
