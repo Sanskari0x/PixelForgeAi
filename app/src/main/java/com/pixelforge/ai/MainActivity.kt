@@ -67,7 +67,8 @@ fun PixelForgeApp() {
         Scaffold(
             containerColor = Ink,
             bottomBar = {
-                NavigationBar(containerColor = Panel) {
+                // Editor screens own their compact tool dock; keep app navigation on browsing screens.
+                if (selected != "Create" && selected != "Photo Lab") NavigationBar(containerColor = Panel) {
                     val destinations = listOf(
                         Triple("Home", Icons.Default.Home, "Home"),
                         Triple("Create", Icons.Default.AddCircleOutline, "Create"),
@@ -89,7 +90,7 @@ fun PixelForgeApp() {
         ) { padding ->
             when (selected) {
                 "Create" -> CreateStudioScreen(
-                    Modifier.padding(padding),
+                    Modifier.fillMaxSize(),
                     onBack = { selected = "Home" }
                 )
 
@@ -105,7 +106,7 @@ fun PixelForgeApp() {
                     Modifier.padding(padding)
                 )
 
-                "Photo Lab" -> PhotoLabScreen(Modifier.padding(padding))
+                "Photo Lab" -> PhotoLabScreen(Modifier.fillMaxSize())
 
                 else -> HomeScreen(
                     Modifier.padding(padding),
