@@ -192,8 +192,18 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
         Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF0E0E10.toInt())).padding(12.dp), contentAlignment = Alignment.Center) {
             BoxWithConstraints(
                 Modifier.fillMaxWidth().aspectRatio(canvasRatio).shadow(18.dp, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))
-                    .background(if (gradient) Brush.linearGradient(listOf(gradientStart, gradientEnd)) else Brush.linearGradient(listOf(background, background)))
+                    .background(if (layers.isEmpty()) Color(0xFFE8E8EA.toInt()) else if (gradient) Brush.linearGradient(listOf(gradientStart, gradientEnd)) else Brush.linearGradient(listOf(background, background)))
             ) {
+                if (layers.isEmpty()) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val cell = 18.dp.toPx()
+                        val rows = (size.height / cell).toInt() + 1
+                        val cols = (size.width / cell).toInt() + 1
+                        for (row in 0..rows) for (col in 0..cols) {
+                            if ((row + col) % 2 == 0) drawRect(Color(0xFFD5D5D8.toInt()), androidx.compose.ui.geometry.Offset(col * cell, row * cell), androidx.compose.ui.geometry.Size(cell, cell))
+                        }
+                    }
+                }
                 val canvasWidth = maxWidth
                 val canvasHeight = maxHeight
                 val density = LocalDensity.current.density
