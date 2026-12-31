@@ -83,6 +83,13 @@ fun PhotoLabScreen(
     var hue by remember { mutableFloatStateOf(0f) }
     var hsl by remember { mutableFloatStateOf(1f) }
     var hslChannel by remember { mutableStateOf("Red") }
+    var whites by remember { mutableFloatStateOf(0f) }
+    var blacks by remember { mutableFloatStateOf(0f) }
+    var vibrance by remember { mutableFloatStateOf(0f) }
+    var denoise by remember { mutableFloatStateOf(0f) }
+    var vignetteFeather by remember { mutableFloatStateOf(.5f) }
+    var activeMask by remember { mutableStateOf(AdjustmentMaskLayer(1L, AdjustmentMaskLayer.Kind.LINEAR)) }
+    var maskEnabled by remember { mutableStateOf(false) }
     var shadowGrade by remember { mutableStateOf(Color(0xFF808080)) }
     var midtoneGrade by remember { mutableStateOf(Color(0xFF808080)) }
     var highlightGrade by remember { mutableStateOf(Color(0xFF808080)) }
@@ -218,6 +225,20 @@ fun PhotoLabScreen(
                             view.requestRender()
                         }
                     }
+                    LaunchedEffect(gpuView, whites, blacks, vibrance, denoise, vignetteFeather, activeMask, maskEnabled) {
+                        gpuView?.let { view ->
+                            view.queueEvent {
+                                gpuRenderer?.setProControls(floatArrayOf(whites, blacks, vibrance, denoise, vignetteFeather, activeMask.feather,
+                                    when (activeMask.kind) { AdjustmentMaskLayer.Kind.LINEAR -> 1f; AdjustmentMaskLayer.Kind.RADIAL -> 2f; AdjustmentMaskLayer.Kind.BRUSH -> 3f; else -> 0f },
+                                    if (activeMask.invert) 1f else 0f, 1f, 0f, 0f))
+                                gpuRenderer?.setMaskGeometry(
+                                    when (activeMask.kind) { AdjustmentMaskLayer.Kind.LINEAR -> 1; AdjustmentMaskLayer.Kind.RADIAL -> 2; AdjustmentMaskLayer.Kind.BRUSH -> 3; else -> 0 },
+                                    activeMask.start.x, activeMask.start.y, activeMask.end.x, activeMask.end.y, activeMask.feather, activeMask.invert
+                                )
+                            }
+                            view.requestRender()
+                        }
+                    }
                     LaunchedEffect(gpuView, cropRatio) {
                         val ratio = when (cropRatio) {
                             "1:1" -> 1f
@@ -300,10 +321,13 @@ fun PhotoLabScreen(
                             PhotoRuler("Contrast", contrast, .5f..1.5f) { captureUndo(); contrast = it }
                             PhotoRuler("Highlights", highlights, -1f..1f) { captureUndo(); highlights = it }
                             PhotoRuler("Shadows", shadows, -1f..1f) { captureUndo(); shadows = it }
+                            PhotoRuler("Whites", whites, -1f..1f) { whites = it }
+                            PhotoRuler("Blacks", blacks, -1f..1f) { blacks = it }
                         }
                         "Color" -> {
-                            PhotoRuler("Temperature", temperature, -1f..1f) { captureUndo(); temperature = it }
-                            PhotoRuler("Tint", tint, -1f..1f) { captureUndo(); tint = it }
+                            PhotoRuler("Temperature", temperature, -.4f.. .4f) { captureUndo(); temperature = it }
+                            PhotoRuler("Tint", tint, -.4f.. .4f) { captureUndo(); tint = it }
+                            PhotoRuler("Vibrance", vibrance, -1f..1f) { vibrance = it }
                             PhotoRuler("Saturation", saturation, 0f..2f) { captureUndo(); saturation = it }
                             PhotoRuler("Hue", hue, -180f..180f) { captureUndo(); hue = it }
                             PhotoRuler("HSL", hsl, 0f..2f) { captureUndo(); hsl = it }
@@ -332,11 +356,31 @@ fun PhotoLabScreen(
                             PhotoRuler("Clarity", clarity, 0f..1f) { captureUndo(); clarity = it }
                             PhotoRuler("Sharpen", sharpen, 0f..1f) { captureUndo(); sharpen = it }
                             PhotoRuler("Vignette", vignette, 0f..1f) { captureUndo(); vignette = it }
+                            PhotoRuler("Vignette feather", vignetteFeather, 0f..1f) { vignetteFeather = it }
+                            PhotoRuler("Denoise", denoise, 0f..1f) { denoise = it }
                         }
-                        "Masking" -> Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            listOf("AI Subject", "Linear", "Radial").forEach { label ->
-                                AssistChip(onClick = { status = "$label mask selected" }, label = { Text(label) })
+                        "Masking" -> Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("Linear", "Radial", "Brush", "AI Subject", "AI Background").forEach { label ->
+                                    AssistChip(onClick = {
+                                        activeMask = activeMask.copy(kind = when (label) {
+                                            "Radial" -> AdjustmentMaskLayer.Kind.RADIAL
+                                            "Brush" -> AdjustmentMaskLayer.Kind.BRUSH
+                                            "AI Subject" -> AdjustmentMaskLayer.Kind.AI_SUBJECT
+                                            "AI Background" -> AdjustmentMaskLayer.Kind.AI_BACKGROUND
+                                            else -> AdjustmentMaskLayer.Kind.LINEAR
+                                        })
+                                        maskEnabled = true
+                                        status = "$label mask selected"
+                                    }, label = { Text(label) })
+                                }
                             }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Mask invert", color = Color.White, modifier = Modifier.weight(1f))
+                                Switch(checked = activeMask.invert, onCheckedChange = { activeMask = activeMask.copy(invert = it) })
+                            }
+                            PhotoRuler("Mask feather", activeMask.feather, .01f..1f) { activeMask = activeMask.copy(feather = it) }
+                            Text("Drag the mask handles over the photo to position the gradient.", color = PhotoMuted, fontSize = 10.sp)
                         }
                         "Crop" -> {
                             Text("ASPECT RATIO", color = PhotoMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
