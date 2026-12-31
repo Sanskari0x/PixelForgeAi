@@ -2,6 +2,7 @@ package com.pixelforge.ai
 
 import android.graphics.BitmapFactory
 import android.graphics.Typeface
+import androidx.palette.graphics.Palette
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -111,6 +112,8 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     var gradientStop by remember { mutableStateOf("Start") }
     var gradientTarget by remember { mutableStateOf("Background") }
     var brightness by remember { mutableFloatStateOf(1f) }
+    var opacity by remember { mutableFloatStateOf(1f) }
+    var smartPalette by remember { mutableStateOf(emptyList<Color>()) }
     var hexDraft by remember { mutableStateOf("#B7A2FF") }
     var fontRefresh by remember { mutableIntStateOf(0) }
     val fontsDir = remember { java.io.File(context.filesDir, "fonts").apply { mkdirs() } }
@@ -119,6 +122,21 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
     var textDraft by remember { mutableStateOf("Your headline") }
     var showTextDialog by remember { mutableStateOf(false) }
     val active = layers.firstOrNull { it.id == selectedId }
+
+    LaunchedEffect(active?.uri) {
+        val imageUri = active?.uri
+        smartPalette = if (imageUri == null) emptyList() else withContext(Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.openInputStream(imageUri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream)?.let { bitmap ->
+                        val colors = Palette.from(bitmap).maximumColorCount(8).generate().swatches.map { Color(it.rgb) }
+                        bitmap.recycle()
+                        colors
+                    } ?: emptyList()
+                } ?: emptyList()
+            }.getOrDefault(emptyList())
+        }
+    }
 
     fun addLayer(layer: StudioLayer) {
         layers.add(layer)
