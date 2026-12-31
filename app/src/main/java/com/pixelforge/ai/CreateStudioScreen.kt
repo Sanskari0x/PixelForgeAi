@@ -238,6 +238,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
             BoxWithConstraints(
                 Modifier.fillMaxWidth().aspectRatio(canvasRatio).shadow(18.dp, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))
                      .background(if (gradient) Brush.linearGradient(listOf(gradientStart, gradientEnd)) else Brush.linearGradient(listOf(background, background)))
+                    .pointerInput(Unit) { detectTapGestures(onTap = { selectedId = -1; activeTool = null }) }
             ) {
                 if (layers.isEmpty()) {
                     Canvas(Modifier.fillMaxSize()) {
@@ -375,6 +376,13 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
                 .clip(RoundedCornerShape(20.dp)).background(Color(0xFF1C1C22.toInt()))
                 .verticalScroll(rememberScrollState()).padding(12.dp)
         ) {
+            if (activeTool != null) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(activeTool!!, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { activeTool = null }) { Text("Done", color = StudioAccent) }
+                }
+                Divider(color = Color(0xFF32323C.toInt()))
+            }
             when (tab) {
                 "Add" -> {
                     Text("ADD TO CANVAS", color = Color.Gray, fontSize = 10.sp, letterSpacing = 1.sp)
@@ -585,12 +593,36 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
 
 @Composable
 private fun EditSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onValue: (Float) -> Unit) {
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var lastTick by remember(label) { mutableIntStateOf(Int.MIN_VALUE) }
+    val resetValue = if (range.start <= 0f && range.endInclusive >= 0f) 0f else range.start
     Column {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, color = Color.White, fontSize = 12.sp)
             Text(String.format("%.1f", value), color = Color.Gray, fontSize = 11.sp)
         }
-        Slider(value = value, onValueChange = onValue, valueRange = range)
+        Box(Modifier.fillMaxWidth().height(34.dp).pointerInput(range) {
+            detectTapGestures(onDoubleTap = { onValue(resetValue); haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove) })
+        }) {
+            Canvas(Modifier.fillMaxWidth().height(18.dp).align(Alignment.Center)) {
+                val count = 31
+                for (i in 0 until count) {
+                    val x = size.width * i / (count - 1)
+                    val major = i % 5 == 0
+                    drawLine(Color(0xFF777783.toInt()).copy(alpha = if (major) .75f else .35f),
+                        Offset(x, if (major) 1.dp.toPx() else 5.dp.toPx()),
+                        Offset(x, if (major) 13.dp.toPx() else 9.dp.toPx()), if (major) 1.2.dp.toPx() else .7.dp.toPx())
+                }
+            }
+            Slider(value = value, onValueChange = { next ->
+                val tick = (next * 10f).roundToInt()
+                if (tick != lastTick) {
+                    lastTick = tick
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                }
+                onValue(next)
+            }, valueRange = range, modifier = Modifier.fillMaxWidth().align(Alignment.Center))
+        }
     }
 }
 
