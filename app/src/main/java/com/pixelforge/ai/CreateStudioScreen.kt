@@ -792,8 +792,8 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                             Text("#${layers.indexOfFirst { it.id == layer.id } + 1}", color = StudioAccent, fontSize = 11.sp, modifier = Modifier.width(26.dp))
                             Icon(when (layer.kind) { "Text" -> Icons.Default.TextFields; "Image" -> Icons.Default.Image; else -> Icons.Default.Category }, null, tint = StudioAccent)
                             Text(if (layer.kind == "Text") layer.text.take(18) else "${layer.kind} ${layer.id}", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
-                            IconButton(onClick = { val i = layers.indexOfFirst { it.id == layer.id }; if (i < layers.lastIndex) { val item = layers.removeAt(i); layers.add(i + 1, item) } }) { Icon(Icons.Default.KeyboardArrowUp, "Bring to front") }
-                            IconButton(onClick = { val i = layers.indexOfFirst { it.id == layer.id }; if (i > 0) { val item = layers.removeAt(i); layers.add(i - 1, item) } }) { Icon(Icons.Default.KeyboardArrowDown, "Send to back") }
+                            IconButton(onClick = { val i = layers.indexOfFirst { it.id == layer.id }; if (i < layers.lastIndex) { saveHistory(); val item = layers.removeAt(i); layers.add(i + 1, item) } }) { Icon(Icons.Default.KeyboardArrowUp, "Bring to front") }
+                            IconButton(onClick = { val i = layers.indexOfFirst { it.id == layer.id }; if (i > 0) { saveHistory(); val item = layers.removeAt(i); layers.add(i - 1, item) } }) { Icon(Icons.Default.KeyboardArrowDown, "Send to back") }
                             IconButton(onClick = { layers.removeAll { it.id == layer.id }; if (selectedId == layer.id) selectedId = -1 }) { Icon(Icons.Default.Delete, "Delete layer") }
                         }
                     }
@@ -808,9 +808,9 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                 .horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 val actions = when (active.kind) {
-                    "Image" -> listOf("Adjust", "AI Cutout", "Masking", "Filters", "Crop", "Opacity", "Delete")
-                    "Text" -> listOf("Edit Text", "Font", "Opacity", "Transform", "Curve", "Color", "Spacing", "Shadow", "Align", "Delete")
-                    else -> listOf("Edit Shape", "Fill Color", "Gradient", "Border", "Radius", "Opacity", "Delete")
+                    "Image" -> listOf("Adjust", "AI Cutout", "Masking", "Filters", "Crop", "Opacity", "Duplicate", "Delete")
+                    "Text" -> listOf("Edit Text", "Font", "Opacity", "Transform", "Curve", "Color", "Spacing", "Shadow", "Align", "Duplicate", "Delete")
+                    else -> listOf("Edit Shape", "Fill Color", "Gradient", "Border", "Radius", "Opacity", "Duplicate", "Delete")
                 }
                 actions.forEach { action ->
                     TextButton(onClick = {
@@ -837,10 +837,24 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                                     } else fontDownloadStatus = "AI cutout failed. Check model availability and try again."
                                 }
                             }
-                            "Edit Text", "Font", "Opacity", "Transform", "Curve", "Spacing", "Shadow", "Align" -> tab = "Text"
+                            "Edit Text", "Font", "Transform", "Curve", "Spacing", "Shadow", "Align" -> tab = "Text"
+                            "Opacity" -> {
+                                tab = when (active.kind) {
+                                    "Text" -> "Text"
+                                    "Image" -> "Grade"
+                                    else -> "Style"
+                                }
+                                if (active.kind == "Shape") gradientTarget = "Layer"
+                            }
                             "Color", "Fill Color", "Gradient", "Border", "Radius", "Edit Shape" -> { tab = "Style"; gradientTarget = "Layer" }
-                            "Opacity" -> { if (active.kind == "Image") tab = "Grade" else { tab = "Style"; gradientTarget = "Layer" } }
-                            "Adjust", "AI Cutout", "Masking", "Filters", "Crop", "Opacity" -> tab = "Grade"
+                            "Adjust", "AI Cutout", "Masking", "Filters", "Crop" -> tab = "Grade"
+                            "Duplicate" -> {
+                                saveHistory()
+                                val copy = active.copy(id = nextId, x = (active.x + .06f).coerceIn(-2.5f, 2.5f), y = (active.y + .06f).coerceIn(-2.5f, 2.5f))
+                                layers.add(copy)
+                                selectedId = nextId
+                                nextId++
+                            }
                             "Delete" -> { saveHistory(); layers.removeAll { it.id == active.id }; selectedId = -1; activeTool = null }
                         }
                     }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) {
