@@ -41,7 +41,7 @@ class PhotoLabRenderer(
     private var maskInvert = false
     private var hslChannels = FloatArray(24)
     private var localAdjustments = FloatArray(7)
-    private var pendingCapture: ((Bitmap?) -> Unit)? = null
+    @Volatile private var pendingCapture: ((Bitmap?) -> Unit)? = null
 
     /** Capture the next fully rendered shader frame on the GL thread. */
     fun requestCapture(callback: (Bitmap?) -> Unit) { pendingCapture = callback }
