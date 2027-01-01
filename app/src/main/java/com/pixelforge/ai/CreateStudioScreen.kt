@@ -93,7 +93,8 @@ private data class StudioLayer(
     val shapeHeight: Float = 88f,
     val shapeCorner: Float = 8f,
     val shapeStroke: Float = 0f,
-    val shapeOpacity: Float = 1f
+    val shapeOpacity: Float = 1f,
+    val shapeGlass: Boolean = false
 )
 
 @Composable
@@ -131,7 +132,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                     imageFilter = o.optString("imageFilter", "Original"), imageCrop = o.optString("imageCrop", "Fit"),
                     imageMask = o.optString("imageMask", "None"), imageCropZoom = o.optDouble("imageCropZoom", 1.0).toFloat(),
                     shapeWidth = o.optDouble("shapeWidth", 120.0).toFloat(), shapeHeight = o.optDouble("shapeHeight", 88.0).toFloat(),
-                    shapeCorner = o.optDouble("shapeCorner", 8.0).toFloat(), shapeStroke = o.optDouble("shapeStroke", 0.0).toFloat(), shapeOpacity = o.optDouble("shapeOpacity", 1.0).toFloat()
+                    shapeCorner = o.optDouble("shapeCorner", 8.0).toFloat(), shapeStroke = o.optDouble("shapeStroke", 0.0).toFloat(), shapeOpacity = o.optDouble("shapeOpacity", 1.0).toFloat(), shapeGlass = o.optBoolean("shapeGlass", false)
                 )
             }
         }.getOrDefault(emptyList())
@@ -284,7 +285,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                 put("imageOpacity", layer.imageOpacity.toDouble()); put("imageBrightness", layer.imageBrightness.toDouble())
                 put("imageContrast", layer.imageContrast.toDouble()); put("imageSaturation", layer.imageSaturation.toDouble())
                 put("imageFilter", layer.imageFilter); put("imageCrop", layer.imageCrop); put("imageMask", layer.imageMask); put("imageCropZoom", layer.imageCropZoom.toDouble())
-                put("shapeWidth", layer.shapeWidth.toDouble()); put("shapeHeight", layer.shapeHeight.toDouble()); put("shapeCorner", layer.shapeCorner.toDouble()); put("shapeStroke", layer.shapeStroke.toDouble()); put("shapeOpacity", layer.shapeOpacity.toDouble())
+                put("shapeWidth", layer.shapeWidth.toDouble()); put("shapeHeight", layer.shapeHeight.toDouble()); put("shapeCorner", layer.shapeCorner.toDouble()); put("shapeStroke", layer.shapeStroke.toDouble()); put("shapeOpacity", layer.shapeOpacity.toDouble()); put("shapeGlass", layer.shapeGlass)
             })
         }
         prefs.edit().putString("draft", array.toString())
@@ -455,8 +456,12 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                                         "Line" -> { path.moveTo(0f,h/2f); path.lineTo(w,h/2f) }
                                         else -> path.addRoundRect(androidx.compose.ui.geometry.RoundRect(0f,0f,w,h, androidx.compose.ui.geometry.CornerRadius(layer.shapeCorner.dp.toPx())))
                                     }
-                                    if (layer.shape != "Line") drawPath(path, layer.color)
-                                    if (layer.shapeStroke > 0f) drawPath(path, Color.White, style = androidx.compose.ui.graphics.drawscope.Stroke(layer.shapeStroke.dp.toPx()))
+                                    if (layer.shape != "Line") {
+                                        val fill = if (layer.shapeGlass) layer.color.copy(alpha = (layer.shapeOpacity * .34f).coerceIn(0f, 1f)) else layer.color
+                                        drawPath(path, fill)
+                                        if (layer.shapeGlass) drawPath(path, Brush.linearGradient(listOf(Color.White.copy(alpha = .72f), Color.White.copy(alpha = .12f))), style = androidx.compose.ui.graphics.drawscope.Stroke(maxOf(1.2f, layer.shapeStroke).dp.toPx()))
+                                    }
+                                    if (layer.shapeStroke > 0f) drawPath(path, Color.White.copy(alpha = if (layer.shapeGlass) .85f else 1f), style = androidx.compose.ui.graphics.drawscope.Stroke(layer.shapeStroke.dp.toPx()))
                                 }
                                 "Image" -> StudioImage(layer.uri, layer.imageOpacity, layer.imageBrightness, layer.imageContrast, layer.imageSaturation, layer.imageFilter, layer.imageCrop, layer.imageMask, layer.imageCropZoom)
                             }
@@ -713,8 +718,24 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                         }
                         EditSlider("Width", active.shapeWidth, 12f..500f) { v -> updateLayer(active.id) { it.copy(shapeWidth = v) } }
                         EditSlider("Height", active.shapeHeight, 12f..500f) { v -> updateLayer(active.id) { it.copy(shapeHeight = v) } }
-                        if (active.shape == "Rectangle" || active.shape == "Pill") EditSlider("Corner radius", active.shapeCorner, 0f..100f) { v -> updateLayer(active.id) { it.copy(shapeCorner = v) } }
-                        EditSlider("Outline width", active.shapeStroke, 0f..20f) { v -> updateLayer(active.id) { it.copy(shapeStroke = v) } }
+                        if (active.shape == "Rectangle" || active.shape == "Pill") {
+                            EditSlider("Corner radius", active.shapeCorner, 0f..100f) { v -> updateLayer(active.id) { it.copy(shapeCorner = v) } }
+                            OutlinedTextField(
+                                value = active.shapeCorner.toInt().toString(),
+                                onValueChange = { raw -> raw.toFloatOrNull()?.let { value -> updateLayer(active.id) { it.copy(shapeCorner = value.coerceIn(0f, 100f)) } } },
+                                label = { Text("Corner radius (dp)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        EditSlider("Stroke width", active.shapeStroke, 0f..20f) { v -> updateLayer(active.id) { it.copy(shapeStroke = v) } }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Glass effect", color = Color.White, fontSize = 13.sp)
+                                Text("Translucent fill with a bright edge", color = Color.Gray, fontSize = 10.sp)
+                            }
+                            Switch(checked = active.shapeGlass, onCheckedChange = { enabled -> updateLayer(active.id) { it.copy(shapeGlass = enabled) } })
+                        }
                         EditSlider("Shape opacity", active.shapeOpacity, 0f..1f) { v -> updateLayer(active.id) { it.copy(shapeOpacity = v) } }
                         Text("Change the fill using the colour picker below.", color = Color.LightGray, fontSize = 11.sp)
                     }
