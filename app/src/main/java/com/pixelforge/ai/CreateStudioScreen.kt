@@ -88,7 +88,12 @@ private data class StudioLayer(
     val imageFilter: String = "Original",
     val imageCrop: String = "Fit",
     val imageMask: String = "None",
-    val imageCropZoom: Float = 1f
+    val imageCropZoom: Float = 1f,
+    val shapeWidth: Float = 120f,
+    val shapeHeight: Float = 88f,
+    val shapeCorner: Float = 8f,
+    val shapeStroke: Float = 0f,
+    val shapeOpacity: Float = 1f
 )
 
 @Composable
@@ -124,7 +129,9 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                     imageOpacity = o.optDouble("imageOpacity", 1.0).toFloat(), imageBrightness = o.optDouble("imageBrightness", 1.0).toFloat(),
                     imageContrast = o.optDouble("imageContrast", 1.0).toFloat(), imageSaturation = o.optDouble("imageSaturation", 1.0).toFloat(),
                     imageFilter = o.optString("imageFilter", "Original"), imageCrop = o.optString("imageCrop", "Fit"),
-                    imageMask = o.optString("imageMask", "None"), imageCropZoom = o.optDouble("imageCropZoom", 1.0).toFloat()
+                    imageMask = o.optString("imageMask", "None"), imageCropZoom = o.optDouble("imageCropZoom", 1.0).toFloat(),
+                    shapeWidth = o.optDouble("shapeWidth", 120.0).toFloat(), shapeHeight = o.optDouble("shapeHeight", 88.0).toFloat(),
+                    shapeCorner = o.optDouble("shapeCorner", 8.0).toFloat(), shapeStroke = o.optDouble("shapeStroke", 0.0).toFloat(), shapeOpacity = o.optDouble("shapeOpacity", 1.0).toFloat()
                 )
             }
         }.getOrDefault(emptyList())
@@ -264,6 +271,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                 put("imageOpacity", layer.imageOpacity.toDouble()); put("imageBrightness", layer.imageBrightness.toDouble())
                 put("imageContrast", layer.imageContrast.toDouble()); put("imageSaturation", layer.imageSaturation.toDouble())
                 put("imageFilter", layer.imageFilter); put("imageCrop", layer.imageCrop); put("imageMask", layer.imageMask); put("imageCropZoom", layer.imageCropZoom.toDouble())
+                put("shapeWidth", layer.shapeWidth.toDouble()); put("shapeHeight", layer.shapeHeight.toDouble()); put("shapeCorner", layer.shapeCorner.toDouble()); put("shapeStroke", layer.shapeStroke.toDouble()); put("shapeOpacity", layer.shapeOpacity.toDouble())
             })
         }
         prefs.edit().putString("draft", array.toString())
@@ -424,16 +432,19 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                                         }
                                     }
                                 }
-                                "Shape" -> Box(
-                                    Modifier.size(88.dp).clip(
-                                        when (layer.shape) {
-                                            "Circle" -> CircleShape
-                                            "Pill" -> RoundedCornerShape(50)
-                                            "Diamond" -> RoundedCornerShape(12.dp)
-                                            else -> RoundedCornerShape(8.dp)
-                                        }
-                                    ).background(layer.color)
-                                )
+                                "Shape" -> Canvas(Modifier.size(layer.shapeWidth.coerceIn(12f, 500f).dp, layer.shapeHeight.coerceIn(12f, 500f).dp).graphicsLayer { alpha = layer.shapeOpacity.coerceIn(0f, 1f) }) {
+                                    val w = size.width; val h = size.height
+                                    val path = androidx.compose.ui.graphics.Path()
+                                    when (layer.shape) {
+                                        "Circle", "Oval" -> path.addOval(androidx.compose.ui.geometry.Rect(0f, 0f, w, h))
+                                        "Diamond" -> { path.moveTo(w/2f, 0f); path.lineTo(w, h/2f); path.lineTo(w/2f, h); path.lineTo(0f, h/2f); path.close() }
+                                        "Star" -> { for (i in 0 until 10) { val a = -Math.PI/2 + i * Math.PI/5; val r = if (i % 2 == 0) .48f else .22f; val x = w/2f + kotlin.math.cos(a).toFloat()*w*r; val y = h/2f + kotlin.math.sin(a).toFloat()*h*r; if (i == 0) path.moveTo(x,y) else path.lineTo(x,y) }; path.close() }
+                                        "Line" -> { path.moveTo(0f,h/2f); path.lineTo(w,h/2f) }
+                                        else -> path.addRoundRect(androidx.compose.ui.geometry.RoundRect(0f,0f,w,h, androidx.compose.ui.geometry.CornerRadius(layer.shapeCorner.dp.toPx())))
+                                    }
+                                    if (layer.shape != "Line") drawPath(path, layer.color)
+                                    if (layer.shapeStroke > 0f) drawPath(path, Color.White, style = androidx.compose.ui.graphics.drawscope.Stroke(layer.shapeStroke.dp.toPx()))
+                                }
                                 "Image" -> StudioImage(layer.uri, layer.imageOpacity, layer.imageBrightness, layer.imageContrast, layer.imageSaturation, layer.imageFilter, layer.imageCrop, layer.imageMask, layer.imageCropZoom)
                             }
                         }
@@ -669,6 +680,19 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                     } else Text("Select an item first.", color = Color.LightGray)
                 }
                 "Style" -> {
+                    if (active?.kind == "Shape") {
+                        Text("SHAPE EDITOR", color = StudioAccent, fontSize = 10.sp, letterSpacing = 1.sp)
+                        Text("Shape type: ${active.shape}", color = Color.White, fontSize = 12.sp)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            listOf("Rectangle", "Circle", "Oval", "Pill", "Diamond", "Star", "Line").forEach { type -> FilterChip(selected = active.shape == type, onClick = { updateLayer(active.id) { it.copy(shape = type) } }, label = { Text(type, fontSize = 10.sp) }) }
+                        }
+                        EditSlider("Width", active.shapeWidth, 12f..500f) { v -> updateLayer(active.id) { it.copy(shapeWidth = v) } }
+                        EditSlider("Height", active.shapeHeight, 12f..500f) { v -> updateLayer(active.id) { it.copy(shapeHeight = v) } }
+                        if (active.shape == "Rectangle" || active.shape == "Pill") EditSlider("Corner radius", active.shapeCorner, 0f..100f) { v -> updateLayer(active.id) { it.copy(shapeCorner = v) } }
+                        EditSlider("Outline width", active.shapeStroke, 0f..20f) { v -> updateLayer(active.id) { it.copy(shapeStroke = v) } }
+                        EditSlider("Shape opacity", active.shapeOpacity, 0f..1f) { v -> updateLayer(active.id) { it.copy(shapeOpacity = v) } }
+                        Text("Change the fill using the colour picker below.", color = Color.LightGray, fontSize = 11.sp)
+                    }
                     Text("COLOUR & GRADIENT", color = Color.Gray, fontSize = 10.sp, letterSpacing = 1.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Layer", "Background").forEach { target -> FilterChip(selected = gradientTarget == target, onClick = { gradientTarget = target }, label = { Text(target) }) }
@@ -780,7 +804,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                 val actions = when (active.kind) {
                     "Image" -> listOf("Adjust", "AI Cutout", "Masking", "Filters", "Crop", "Opacity", "Delete")
                     "Text" -> listOf("Edit Text", "Font", "Curve", "Color", "Spacing", "Shadow", "Align", "Delete")
-                    else -> listOf("Fill Color", "Gradient", "Border", "Radius", "Opacity", "Delete")
+                    else -> listOf("Edit Shape", "Fill Color", "Gradient", "Border", "Radius", "Opacity", "Delete")
                 }
                 actions.forEach { action ->
                     TextButton(onClick = {
@@ -808,7 +832,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                                 }
                             }
                             "Edit Text", "Font", "Curve", "Spacing", "Shadow", "Align" -> tab = "Text"
-                            "Color", "Fill Color", "Gradient", "Border", "Radius" -> { tab = "Style"; gradientTarget = "Layer" }
+                            "Color", "Fill Color", "Gradient", "Border", "Radius", "Edit Shape" -> { tab = "Style"; gradientTarget = "Layer" }
                             "Opacity" -> { if (active.kind == "Image") tab = "Grade" else { tab = "Style"; gradientTarget = "Layer" } }
                             "Adjust", "AI Cutout", "Masking", "Filters", "Crop", "Opacity" -> tab = "Grade"
                             "Delete" -> { saveHistory(); layers.removeAll { it.id == active.id }; selectedId = -1; activeTool = null }
