@@ -366,7 +366,15 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                                     if (layer.curveMode == "None") {
                                         Text(
                                             layer.text.replace(" ", " " + "\u200A".repeat((layer.wordSpacing / 2f).roundToInt().coerceIn(0, 20))), fontSize = layer.size.sp,
-                                            style = TextStyle(brush = if (layer.textGradient) Brush.linearGradient(listOf(gradientStart, gradientEnd)) else SolidColor(layer.color)),
+                                            style = TextStyle(
+                                                brush = if (layer.textGradient) Brush.linearGradient(listOf(gradientStart, gradientEnd)) else SolidColor(layer.color),
+                                                shadow = if (layer.textEffect == "Shadow" || layer.textEffect == "Glow") androidx.compose.ui.graphics.Shadow(
+                                                    color = if (layer.textEffect == "Glow") layer.color.copy(alpha = .85f) else Color.Black.copy(alpha = .8f),
+                                                    offset = Offset(0f, if (layer.textEffect == "Glow") 0f else layer.effectStrength),
+                                                    blurRadius = layer.effectStrength.coerceAtLeast(0f)
+                                                ) else null,
+                                                drawStyle = if (layer.textEffect == "Outline") androidx.compose.ui.graphics.drawscope.Stroke(width = layer.effectStrength.coerceIn(1f, 12f)) else androidx.compose.ui.graphics.drawscope.Fill
+                                            ),
                                             fontWeight = FontWeight(layer.weight),
                                             fontFamily = when {
                                                 layer.font.startsWith("/") -> runCatching { FontFamily(Typeface.createFromFile(layer.font)) }.getOrDefault(FontFamily.SansSerif)
@@ -377,12 +385,6 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                                             },
                                             letterSpacing = layer.letter.sp,
                                             lineHeight = (layer.size * layer.line).sp,
-                                            shadow = if (layer.textEffect == "Shadow" || layer.textEffect == "Glow") androidx.compose.ui.graphics.Shadow(
-                                                color = if (layer.textEffect == "Glow") layer.color.copy(alpha = .85f) else Color.Black.copy(alpha = .8f),
-                                                offset = Offset(0f, if (layer.textEffect == "Glow") 0f else layer.effectStrength),
-                                                blurRadius = layer.effectStrength.coerceAtLeast(0f)
-                                            ) else null,
-                                            drawStyle = if (layer.textEffect == "Outline") androidx.compose.ui.graphics.drawscope.Stroke(width = layer.effectStrength.coerceIn(1f, 12f)) else androidx.compose.ui.graphics.drawscope.Fill,
                                             textAlign = when (layer.align) { "Left" -> TextAlign.Start; "Right" -> TextAlign.End; else -> TextAlign.Center }
                                         )
                                     } else {
