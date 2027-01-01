@@ -73,6 +73,9 @@ private data class StudioLayer(
     val weight: Int = 700,
     val font: String = "Sans Serif",
     val letter: Float = 0f,
+    val wordSpacing: Float = 0f,
+    val textEffect: String = "None",
+    val effectStrength: Float = 3f,
     val line: Float = 1.15f,
     val align: String = "Center",
     val textGradient: Boolean = false,
@@ -105,7 +108,9 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                     rotation = o.optDouble("rotation").toFloat(),
                     size = o.optDouble("size", 30.0).toFloat(),
                     weight = o.optInt("weight", 700), font = o.optString("font", "Sans Serif"),
-                    letter = o.optDouble("letter").toFloat(), line = o.optDouble("line", 1.15).toFloat(),
+                    letter = o.optDouble("letter").toFloat(), wordSpacing = o.optDouble("wordSpacing").toFloat(),
+                    textEffect = o.optString("textEffect", "None"), effectStrength = o.optDouble("effectStrength", 3.0).toFloat(),
+                    line = o.optDouble("line", 1.15).toFloat(),
                     align = o.optString("align", "Center"), textGradient = o.optBoolean("textGradient", false),
                     curveMode = o.optString("curveMode", "None"), curveAmount = o.optDouble("curveAmount").toFloat()
                 )
@@ -240,7 +245,9 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                 put("x", layer.x.toDouble()); put("y", layer.y.toDouble())
                 put("scale", layer.scale.toDouble()); put("rotation", layer.rotation.toDouble())
                 put("size", layer.size.toDouble()); put("weight", layer.weight); put("font", layer.font)
-                put("letter", layer.letter.toDouble()); put("line", layer.line.toDouble()); put("align", layer.align); put("textGradient", layer.textGradient)
+                put("letter", layer.letter.toDouble()); put("wordSpacing", layer.wordSpacing.toDouble())
+                put("textEffect", layer.textEffect); put("effectStrength", layer.effectStrength.toDouble())
+                put("line", layer.line.toDouble()); put("align", layer.align); put("textGradient", layer.textGradient)
                 put("curveMode", layer.curveMode); put("curveAmount", layer.curveAmount.toDouble())
             })
         }
@@ -355,6 +362,12 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                                             },
                                             letterSpacing = layer.letter.sp,
                                             lineHeight = (layer.size * layer.line).sp,
+                                            shadow = if (layer.textEffect == "Shadow" || layer.textEffect == "Glow") androidx.compose.ui.graphics.Shadow(
+                                                color = if (layer.textEffect == "Glow") layer.color.copy(alpha = .85f) else Color.Black.copy(alpha = .8f),
+                                                offset = Offset(0f, if (layer.textEffect == "Glow") 0f else layer.effectStrength),
+                                                blurRadius = layer.effectStrength.coerceAtLeast(0f)
+                                            ) else null,
+                                            drawStyle = if (layer.textEffect == "Outline") androidx.compose.ui.graphics.drawscope.Stroke(width = layer.effectStrength.coerceIn(1f, 12f)) else androidx.compose.ui.graphics.drawscope.Fill,
                                             textAlign = when (layer.align) { "Left" -> TextAlign.Start; "Right" -> TextAlign.End; else -> TextAlign.Center }
                                         )
                                     } else {
@@ -382,7 +395,11 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                                                     textSize = layer.size * density
                                                     typeface = if (layer.font.startsWith("/")) runCatching { Typeface.createFromFile(layer.font) }.getOrNull() else Typeface.DEFAULT
                                                     textAlign = android.graphics.Paint.Align.LEFT
-                                                    style = android.graphics.Paint.Style.FILL
+                                                    style = if (layer.textEffect == "Outline") android.graphics.Paint.Style.STROKE else android.graphics.Paint.Style.FILL
+                                                    strokeWidth = layer.effectStrength.coerceIn(1f, 12f) * density
+                                                    letterSpacing = layer.letter / maxOf(layer.size, 1f)
+                                                    if (layer.textEffect == "Shadow") setShadowLayer(layer.effectStrength * density, 0f, layer.effectStrength * density, android.graphics.Color.BLACK)
+                                                    if (layer.textEffect == "Glow") setShadowLayer(layer.effectStrength * 2f * density, 0f, 0f, layer.color.toArgb())
                                                 }
                                                 composeCanvas.nativeCanvas.drawTextOnPath(layer.text, path, 0f, 0f, paint)
                                             }
@@ -475,37 +492,48 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                         OutlinedTextField(active.text, { value -> updateLayer(active.id) { it.copy(text = value) } }, label = { Text("Text content") }, modifier = Modifier.fillMaxWidth())
                         Text("FONT FAMILY", color = Color.Gray, fontSize = 10.sp)
                         var fontExpanded by remember { mutableStateOf(false) }
+                        val selectedFontLabel = FontRepository.catalog.firstOrNull { active.font == "catalog:${it.id}" }?.displayName
+                            ?: if (active.font.startsWith("/")) java.io.File(active.font).nameWithoutExtension else active.font
                         ExposedDropdownMenuBox(expanded = fontExpanded, onExpandedChange = { fontExpanded = !fontExpanded }) {
-                            OutlinedTextField(active.font, {}, readOnly = true, label = { Text("Choose font") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(fontExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                            OutlinedTextField(selectedFontLabel, {}, readOnly = true, label = { Text("Choose from all fonts") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(fontExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
                             ExposedDropdownMenu(expanded = fontExpanded, onDismissRequest = { fontExpanded = false }) {
-                                (listOf("Sans Serif", "Serif", "Monospace", "Cursive") + installedFonts.map { it.absolutePath }).forEach { font ->
-                                    val label = if (font.startsWith("/")) java.io.File(font).nameWithoutExtension else font
-                                    DropdownMenuItem(text = { Text(label) }, onClick = { updateLayer(active.id) { it.copy(font = font) }; fontExpanded = false })
+                                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                                    listOf("Sans Serif", "Serif", "Monospace", "Cursive").forEach { family ->
+                                        DropdownMenuItem(text = { Text(family) }, onClick = { updateLayer(active.id) { it.copy(font = family) }; fontExpanded = false })
+                                    }
+                                    FontRepository.catalog.forEach { font ->
+                                        val ready = installedFonts.any { it.nameWithoutExtension.equals(font.id, true) }
+                                        DropdownMenuItem(
+                                            text = { Text(font.displayName, maxLines = 1) },
+                                            trailingIcon = { Icon(if (ready) Icons.Default.Check else Icons.Default.Download, null, tint = StudioAccent) },
+                                            onClick = {
+                                                fontExpanded = false
+                                                val existing = installedFonts.firstOrNull { it.nameWithoutExtension.equals(font.id, true) }
+                                                if (existing != null) updateLayer(active.id) { it.copy(font = existing.absolutePath) }
+                                                else {
+                                                    fontDownloadStatus = "Downloading ${font.displayName}…"
+                                                    fontDownloadScope.launch {
+                                                        runCatching { FontRepository.download(context, font) }
+                                                            .onSuccess { file -> fontRefresh++; updateLayer(active.id) { it.copy(font = file.absolutePath) }; fontDownloadStatus = "${font.displayName} ready offline" }
+                                                            .onFailure { error -> fontDownloadStatus = "Download failed: ${error.message ?: "network error"}" }
+                                                    }
+                                                }
+                                            }
+                                        )
+                                    }
+                                    if (installedFonts.isNotEmpty()) {
+                                        HorizontalDivider()
+                                        Text("IMPORTED FONTS", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.padding(12.dp))
+                                        installedFonts.forEach { file ->
+                                            DropdownMenuItem(text = { Text(file.nameWithoutExtension, maxLines = 1) },
+                                                onClick = { updateLayer(active.id) { it.copy(font = file.absolutePath) }; fontExpanded = false })
+                                        }
+                                    }
                                 }
                             }
                         }
                         OutlinedButton(onClick = { fontPicker.launch(arrayOf("font/ttf", "font/otf", "application/x-font-ttf", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.FileDownload, null); Spacer(Modifier.width(6.dp)); Text("Import .TTF / .OTF") }
-                        Text("GOOGLE FONTS · DOWNLOAD FOR OFFLINE USE", color = Color.Gray, fontSize = 10.sp, letterSpacing = .5.sp)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 5.dp)) {
-                            items(FontRepository.catalog) { font ->
-                                AssistChip(
-                                    onClick = {
-                                        fontDownloadStatus = "Downloading ${font.displayName}…"
-                                        fontDownloadScope.launch {
-                                            runCatching { FontRepository.download(context, font) }
-                                                .onSuccess { file ->
-                                                    fontRefresh++
-                                                    updateLayer(active.id) { it.copy(font = file.absolutePath) }
-                                                    fontDownloadStatus = "${font.displayName} ready offline"
-                                                }
-                                                .onFailure { error -> fontDownloadStatus = "Download failed: ${error.message ?: "network error"}" }
-                                        }
-                                    },
-                                    label = { Text(font.displayName, fontSize = 10.sp) },
-                                    leadingIcon = { Icon(Icons.Default.Download, null, modifier = Modifier.size(14.dp)) }
-                                )
-                            }
-                        }
                         if (fontDownloadStatus.isNotBlank()) Text(fontDownloadStatus, color = StudioAccent, fontSize = 10.sp)
                         Text("${installedFonts.size} custom fonts installed · available offline", color = Color.Gray, fontSize = 11.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) { Text("Gradient text fill", Modifier.weight(1f), color = Color.White); Switch(checked = active.textGradient, onCheckedChange = { v -> updateLayer(active.id) { it.copy(textGradient = v) } }) }
@@ -521,6 +549,14 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                         }
                         EditSlider("Font size", active.size, 10f..90f) { v -> updateLayer(active.id) { it.copy(size = v) } }
                         EditSlider("Letter spacing", active.letter, -2f..12f) { v -> updateLayer(active.id) { it.copy(letter = v) } }
+                        EditSlider("Word spacing", active.wordSpacing, 0f..20f) { v -> updateLayer(active.id) { it.copy(wordSpacing = v) } }
+                        Text("TEXT EFFECTS", color = Color.Gray, fontSize = 10.sp, letterSpacing = .7.sp)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            listOf("None", "Shadow", "Outline", "Glow").forEach { effect ->
+                                FilterChip(selected = active.textEffect == effect, onClick = { updateLayer(active.id) { it.copy(textEffect = effect) } }, label = { Text(effect) })
+                            }
+                        }
+                        if (active.textEffect != "None") EditSlider("Effect strength", active.effectStrength, 1f..16f) { v -> updateLayer(active.id) { it.copy(effectStrength = v) } }
                         Text("TEXT ON PATH", color = Color.Gray, fontSize = 10.sp, letterSpacing = .7.sp)
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             listOf("None", "Arc", "Circle", "Wave").forEach { mode ->
