@@ -350,7 +350,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                                 "Text" -> {
                                     if (layer.curveMode == "None") {
                                         Text(
-                                            layer.text, fontSize = layer.size.sp,
+                                            layer.text.replace(" ", " " + "\u200A".repeat((layer.wordSpacing / 2f).roundToInt().coerceIn(0, 20))), fontSize = layer.size.sp,
                                             style = TextStyle(brush = if (layer.textGradient) Brush.linearGradient(listOf(gradientStart, gradientEnd)) else SolidColor(layer.color)),
                                             fontWeight = FontWeight(layer.weight),
                                             fontFamily = when {
@@ -398,6 +398,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                                                     style = if (layer.textEffect == "Outline") android.graphics.Paint.Style.STROKE else android.graphics.Paint.Style.FILL
                                                     strokeWidth = layer.effectStrength.coerceIn(1f, 12f) * density
                                                     letterSpacing = layer.letter / maxOf(layer.size, 1f)
+                                                    wordSpacing = layer.wordSpacing * density
                                                     if (layer.textEffect == "Shadow") setShadowLayer(layer.effectStrength * density, 0f, layer.effectStrength * density, android.graphics.Color.BLACK)
                                                     if (layer.textEffect == "Glow") setShadowLayer(layer.effectStrength * 2f * density, 0f, 0f, layer.color.toArgb())
                                                 }
