@@ -576,9 +576,15 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                                 }
                             }
                         }
+                        Text("TEXT APPEARANCE", color = Color.Gray, fontSize = 10.sp, letterSpacing = .7.sp)
                         EditSlider("Font size", active.size, 10f..90f) { v -> updateLayer(active.id) { it.copy(size = v) } }
+                        EditSlider("Text opacity", active.color.alpha, 0f..1f) { v -> updateLayer(active.id) { it.copy(color = it.color.copy(alpha = v)) } }
                         EditSlider("Letter spacing", active.letter, -2f..12f) { v -> updateLayer(active.id) { it.copy(letter = v) } }
                         EditSlider("Word spacing", active.wordSpacing, 0f..20f) { v -> updateLayer(active.id) { it.copy(wordSpacing = v) } }
+                        Divider(color = Color(0xFF32323C.toInt()))
+                        Text("POSITION & TRANSFORM", color = Color.Gray, fontSize = 10.sp, letterSpacing = .7.sp)
+                        EditSlider("Scale", active.scale, 0.25f..3f) { v -> updateLayer(active.id) { it.copy(scale = v) } }
+                        EditSlider("Rotation", active.rotation, -180f..180f) { v -> updateLayer(active.id) { it.copy(rotation = v) } }
                         Text("TEXT EFFECTS", color = Color.Gray, fontSize = 10.sp, letterSpacing = .7.sp)
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             listOf("None", "Shadow", "Outline", "Glow").forEach { effect ->
@@ -803,7 +809,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                 horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 val actions = when (active.kind) {
                     "Image" -> listOf("Adjust", "AI Cutout", "Masking", "Filters", "Crop", "Opacity", "Delete")
-                    "Text" -> listOf("Edit Text", "Font", "Curve", "Color", "Spacing", "Shadow", "Align", "Delete")
+                    "Text" -> listOf("Edit Text", "Font", "Opacity", "Transform", "Curve", "Color", "Spacing", "Shadow", "Align", "Delete")
                     else -> listOf("Edit Shape", "Fill Color", "Gradient", "Border", "Radius", "Opacity", "Delete")
                 }
                 actions.forEach { action ->
@@ -831,7 +837,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                                     } else fontDownloadStatus = "AI cutout failed. Check model availability and try again."
                                 }
                             }
-                            "Edit Text", "Font", "Curve", "Spacing", "Shadow", "Align" -> tab = "Text"
+                            "Edit Text", "Font", "Opacity", "Transform", "Curve", "Spacing", "Shadow", "Align" -> tab = "Text"
                             "Color", "Fill Color", "Gradient", "Border", "Radius", "Edit Shape" -> { tab = "Style"; gradientTarget = "Layer" }
                             "Opacity" -> { if (active.kind == "Image") tab = "Grade" else { tab = "Style"; gradientTarget = "Layer" } }
                             "Adjust", "AI Cutout", "Masking", "Filters", "Crop", "Opacity" -> tab = "Grade"
