@@ -475,7 +475,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
         }
 
         Column(
-            Modifier.fillMaxWidth().heightIn(min = 0.dp, max = 164.dp).padding(horizontal = 9.dp, vertical = 4.dp)
+            Modifier.fillMaxWidth().heightIn(min = 0.dp, max = 190.dp).padding(horizontal = 9.dp, vertical = 4.dp)
                 .clip(RoundedCornerShape(20.dp)).background(Color(0xFF1C1C22.toInt()))
                 .verticalScroll(rememberScrollState()).padding(12.dp)
         ) {
@@ -854,7 +854,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                     else -> Icons.Default.Layers
                 }
                 Column(
-                    Modifier.width(66.dp).clip(RoundedCornerShape(12.dp)).background(if (tab == name) Color(0xFF30313A.toInt()) else Color.Transparent).clickable { tab = if (name == "Canvas") "Canvas" else name; activeTool = null; if (name == "Canvas") showCanvasMenu = true }.padding(vertical = 7.dp, horizontal = 4.dp),
+                    Modifier.width(72.dp).clip(RoundedCornerShape(12.dp)).background(if (tab == name) Color(0xFF30313A.toInt()) else Color.Transparent).clickable { tab = if (name == "Canvas") "Canvas" else name; activeTool = null; if (name == "Canvas") showCanvasMenu = true }.padding(vertical = 7.dp, horizontal = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(icon, null, tint = if (tab == name) StudioAccent else Color.LightGray)
