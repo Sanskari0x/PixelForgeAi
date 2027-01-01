@@ -578,8 +578,43 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                     }
                 }
                 "Grade" -> {
-                    Text("PHOTO ADJUSTMENTS", color = Color.Gray, fontSize = 10.sp)
-                    Text("Select a photo layer to access its adjustment and masking tools.", color = Color.LightGray, fontSize = 12.sp)
+                    if (active != null && active.kind == "Image") {
+                        Text("IMAGE TOOLS", color = Color.Gray, fontSize = 10.sp)
+                        when (activeTool) {
+                            "Adjust" -> Text("Adjustments are not connected to the poster image renderer yet.", color = Color.LightGray, fontSize = 12.sp)
+                            "AI Cutout" -> {
+                                Text(fontDownloadStatus.ifBlank { "Create a transparent subject cutout." }, color = Color.LightGray, fontSize = 12.sp)
+                                Button(onClick = {
+                                    val id = active.id
+                                    val sourceUri = active.uri
+                                    if (sourceUri != null) fontDownloadScope.launch {
+                                        fontDownloadStatus = "Creating AI cutout..."
+                                        val cutout = runCatching {
+                                            val source = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(sourceUri)?.use { BitmapFactory.decodeStream(it) } } ?: error("Unable to open image")
+                                            subjectMasker.foregroundBitmap(source)
+                                        }.getOrNull()
+                                        if (cutout != null) {
+                                            val saved = withContext(Dispatchers.IO) {
+                                                val file = java.io.File(context.cacheDir, "pixelforge_cutout_" + id + ".png")
+                                                file.outputStream().use { out -> cutout.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out) }
+                                                Uri.fromFile(file)
+                                            }
+                                            updateLayer(id) { it.copy(uri = saved) }
+                                            fontDownloadStatus = "AI cutout ready"
+                                        } else fontDownloadStatus = "AI cutout failed. Check model availability."
+                                    }
+                                }) { Text("Run AI Cutout") }
+                            }
+                            "Masking" -> Text("Masking controls are not connected to poster image layers yet.", color = Color.LightGray, fontSize = 12.sp)
+                            "Filters" -> Text("Filter presets are not connected to poster image layers yet.", color = Color.LightGray, fontSize = 12.sp)
+                            "Crop" -> Text("Crop controls are not connected to poster image layers yet.", color = Color.LightGray, fontSize = 12.sp)
+                            "Opacity" -> Text("Opacity control is not connected to poster image layers yet.", color = Color.LightGray, fontSize = 12.sp)
+                            else -> Text("Choose an image tool from the tool strip.", color = Color.LightGray, fontSize = 12.sp)
+                        }
+                    } else {
+                        Text("PHOTO ADJUSTMENTS", color = Color.Gray, fontSize = 10.sp)
+                        Text("Select an image layer, then choose an image tool.", color = Color.LightGray, fontSize = 12.sp)
+                    }
                 }
                 "Export" -> {
                     Text("EXPORT DESIGN", color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -743,8 +778,9 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                                 }
                             }
                             "Edit Text", "Font", "Curve", "Spacing", "Shadow", "Align" -> tab = "Text"
-                            "Color", "Fill Color", "Gradient", "Border", "Radius", "Opacity" -> { tab = "Style"; gradientTarget = "Layer" }
-                            "Adjust", "AI Cutout", "Masking", "Filters", "Crop" -> tab = "Grade"
+                            "Color", "Fill Color", "Gradient", "Border", "Radius" -> { tab = "Style"; gradientTarget = "Layer" }
+                            "Opacity" -> { if (active.kind == "Image") tab = "Grade" else { tab = "Style"; gradientTarget = "Layer" } }
+                            "Adjust", "AI Cutout", "Masking", "Filters", "Crop", "Opacity" -> tab = "Grade"
                             "Delete" -> { saveHistory(); layers.removeAll { it.id == active.id }; selectedId = -1; activeTool = null }
                         }
                     }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) {
