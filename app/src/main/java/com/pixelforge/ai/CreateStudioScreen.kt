@@ -631,7 +631,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                             "Adjust" -> {
                                 Text("IMAGE SHAPE", color = Color.Gray, fontSize = 10.sp, letterSpacing = .7.sp)
                                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf("None", "Circle", "Rounded", "Oval").forEach { preset ->
+                                    listOf("Rectangle", "Circle", "Rounded", "Oval").forEach { preset ->
                                         FilterChip(selected = active.imageMask == preset, onClick = { updateLayer(active.id) { it.copy(imageMask = preset) } }, label = { Text(preset, fontSize = 10.sp) })
                                     }
                                 }
@@ -665,7 +665,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                             }
                             "Masking" -> {
                                 Text("Quick image masks", color = Color.LightGray, fontSize = 12.sp)
-                                listOf("None", "Circle", "Rounded", "Oval").forEach { preset -> FilterChip(selected = active.imageMask == preset, onClick = { updateLayer(active.id) { it.copy(imageMask = preset) } }, label = { Text(preset) }) }
+                                listOf("Rectangle", "Circle", "Rounded", "Oval").forEach { preset -> FilterChip(selected = active.imageMask == preset, onClick = { updateLayer(active.id) { it.copy(imageMask = preset) } }, label = { Text(preset) }) }
                                 Text("These masks clip the selected image layer. Brush masking is not available in this poster editor.", color = Color.Gray, fontSize = 10.sp)
                             }
                             "Filters" -> listOf("Original", "B&W", "Sepia", "Warm", "Cool", "Vintage").forEach { preset -> FilterChip(selected = active.imageFilter == preset, onClick = { updateLayer(active.id) { it.copy(imageFilter = preset) } }, label = { Text(preset) }) }
@@ -983,7 +983,7 @@ private fun StudioImage(uri: Uri?, opacity: Float = 1f, brightness: Float = 1f, 
         ColorMatrix(floatArrayOf(base[0]*contrast*saturation,base[1]*contrast*saturation,base[2]*contrast*saturation,0f,base[4]+b+k, base[5]*contrast*saturation,base[6]*contrast*saturation,base[7]*contrast*saturation,0f,base[9]+b+k, base[10]*contrast*saturation,base[11]*contrast*saturation,base[12]*contrast*saturation,0f,base[14]+b+k, 0f,0f,0f,1f,0f))
     }
     if (bitmap != null) {
-        val shape = when (mask) { "Circle" -> CircleShape; "Rounded" -> RoundedCornerShape(18.dp); "Oval" -> RoundedCornerShape(50); else -> RoundedCornerShape(0.dp) }
+        val shape = when (mask) { "Circle" -> CircleShape; "Rounded" -> RoundedCornerShape(18.dp); "Oval" -> RoundedCornerShape(50); "Rectangle", "Square", "None" -> RectangleShape; else -> RectangleShape }
         Image(bitmap!!.asImageBitmap(), "Image layer", Modifier.width(180.dp).heightIn(max = 220.dp).clip(shape).graphicsLayer { alpha = opacity.coerceIn(0f,1f); scaleX = zoom.coerceIn(1f,3f); scaleY = zoom.coerceIn(1f,3f) }, contentScale = if (crop == "Fit") ContentScale.Fit else ContentScale.Crop, colorFilter = ColorFilter.colorMatrix(matrix))
     }
 }
