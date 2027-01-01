@@ -244,12 +244,12 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             val targetId = replaceImageLayerId
-            if (targetId >= 0 && layers.any { it.id == targetId && it.kind == "Image" }) {
+            if (targetId >= 0 && layers.any { it.id == targetId && it.kind in listOf("Image", "Shape") }) {
                 saveHistory()
                 // Replace only the source image. Keep the selected layer's position,
                 // size, rotation, crop, opacity, filters and other edit settings.
                 val index = layers.indexOfFirst { it.id == targetId }
-                if (index >= 0) layers[index] = layers[index].copy(uri = uri)
+                if (index >= 0) layers[index] = layers[index].copy(kind = "Image", uri = uri)
                 selectedId = targetId
                 tab = "Grade"
             } else {
@@ -629,6 +629,12 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                         Text("IMAGE TOOLS", color = Color.Gray, fontSize = 10.sp)
                         when (activeTool) {
                             "Adjust" -> {
+                                Text("IMAGE SHAPE", color = Color.Gray, fontSize = 10.sp, letterSpacing = .7.sp)
+                                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf("None", "Circle", "Rounded", "Oval").forEach { preset ->
+                                        FilterChip(selected = active.imageMask == preset, onClick = { updateLayer(active.id) { it.copy(imageMask = preset) } }, label = { Text(preset, fontSize = 10.sp) })
+                                    }
+                                }
                                 EditSlider("Brightness", active.imageBrightness, 0f..2f) { v -> updateLayer(active.id) { it.copy(imageBrightness = v) } }
                                 EditSlider("Contrast", active.imageContrast, 0f..2f) { v -> updateLayer(active.id) { it.copy(imageContrast = v) } }
                                 EditSlider("Saturation", active.imageSaturation, 0f..2f) { v -> updateLayer(active.id) { it.copy(imageSaturation = v) } }
@@ -823,13 +829,13 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                 val actions = when (active.kind) {
                     "Image" -> listOf("Replace", "Adjust", "AI Cutout", "Masking", "Filters", "Crop", "Opacity", "Duplicate", "Delete")
                     "Text" -> listOf("Edit Text", "Font", "Opacity", "Transform", "Curve", "Color", "Spacing", "Shadow", "Align", "Duplicate", "Delete")
-                    else -> listOf("Edit Shape", "Fill Color", "Gradient", "Border", "Radius", "Opacity", "Duplicate", "Delete")
+                    else -> listOf("Edit Shape", "Replace with Image", "Fill Color", "Gradient", "Border", "Radius", "Opacity", "Duplicate", "Delete")
                 }
                 actions.forEach { action ->
                     TextButton(onClick = {
                         activeTool = action
                         when (action) {
-                            "Replace" -> {
+                            "Replace", "Replace with Image" -> {
                                 replaceImageLayerId = active.id
                                 imagePicker.launch(arrayOf("image/*"))
                             }
