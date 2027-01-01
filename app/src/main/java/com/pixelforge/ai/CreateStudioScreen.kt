@@ -239,11 +239,24 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
         }
     }
 
+    var replaceImageLayerId by remember { mutableIntStateOf(-1) }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            addLayer(StudioLayer(nextId, "Image", uri = uri))
+            val targetId = replaceImageLayerId
+            if (targetId >= 0 && layers.any { it.id == targetId && it.kind == "Image" }) {
+                saveHistory()
+                // Replace only the source image. Keep the selected layer's position,
+                // size, rotation, crop, opacity, filters and other edit settings.
+                val index = layers.indexOfFirst { it.id == targetId }
+                if (index >= 0) layers[index] = layers[index].copy(uri = uri)
+                selectedId = targetId
+                tab = "Grade"
+            } else {
+                addLayer(StudioLayer(nextId, "Image", uri = uri))
+            }
         }
+        replaceImageLayerId = -1
     }
 
     LaunchedEffect(initialImageUri) {
@@ -808,7 +821,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                 .horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 val actions = when (active.kind) {
-                    "Image" -> listOf("Adjust", "AI Cutout", "Masking", "Filters", "Crop", "Opacity", "Duplicate", "Delete")
+                    "Image" -> listOf("Replace", "Adjust", "AI Cutout", "Masking", "Filters", "Crop", "Opacity", "Duplicate", "Delete")
                     "Text" -> listOf("Edit Text", "Font", "Opacity", "Transform", "Curve", "Color", "Spacing", "Shadow", "Align", "Duplicate", "Delete")
                     else -> listOf("Edit Shape", "Fill Color", "Gradient", "Border", "Radius", "Opacity", "Duplicate", "Delete")
                 }
@@ -816,6 +829,10 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                     TextButton(onClick = {
                         activeTool = action
                         when (action) {
+                            "Replace" -> {
+                                replaceImageLayerId = active.id
+                                imagePicker.launch(arrayOf("image/*"))
+                            }
                             "AI Cutout" -> {
                                 val sourceUri = active.uri
                                 if (sourceUri != null) fontDownloadScope.launch {
