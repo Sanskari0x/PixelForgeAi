@@ -41,6 +41,10 @@ class PhotoLabRenderer(
     private var maskInvert = false
     private var hslChannels = FloatArray(24)
     private var localAdjustments = FloatArray(7)
+    private var pendingCapture: ((Bitmap?) -> Unit)? = null
+
+    /** Capture the next fully rendered shader frame on the GL thread. */
+    fun requestCapture(callback: (Bitmap?) -> Unit) { pendingCapture = callback }
 
     // x, y, u, v. Rebuilt to aspect-fit the original image in the current viewport.
     private var quad: FloatBuffer = makeQuad(1f, 1f)
@@ -206,6 +210,27 @@ class PhotoLabRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         GLES30.glDisableVertexAttribArray(position)
         GLES30.glDisableVertexAttribArray(texCoord)
+        pendingCapture?.let { callback ->
+            pendingCapture = null
+            val width = viewWidth.coerceAtLeast(1)
+            val height = viewHeight.coerceAtLeast(1)
+            val pixelsBuffer = ByteBuffer.allocateDirect(width * height * 4).order(ByteOrder.nativeOrder())
+            GLES30.glPixelStorei(GLES30.GL_PACK_ALIGNMENT, 1)
+            GLES30.glReadPixels(0, 0, width, height, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixelsBuffer)
+            val rgba = ByteArray(width * height * 4)
+            pixelsBuffer.position(0)
+            pixelsBuffer.get(rgba)
+            val pixels = IntArray(width * height)
+            for (y in 0 until height) for (x in 0 until width) {
+                val source = (y * width + x) * 4
+                val red = rgba[source].toInt() and 0xff
+                val green = rgba[source + 1].toInt() and 0xff
+                val blue = rgba[source + 2].toInt() and 0xff
+                val alpha = rgba[source + 3].toInt() and 0xff
+                pixels[(height - 1 - y) * width + x] = android.graphics.Color.argb(alpha, red, green, blue)
+            }
+            callback(runCatching { Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888) }.getOrNull())
+        }
         if (!readyReported) {
             readyReported = true
             onFrameReady?.invoke()
