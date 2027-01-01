@@ -8,15 +8,19 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: pixelforge-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    name: Verify and build Android APK
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -27,44 +31,53 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build APK
-        run: gradle assembleDebug
+      - name: Compile, test and build APK
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
 
-      - name: Prepare APK
+      - name: Collect universal installable APK
         shell: bash
         run: |
           set -euo pipefail
-          APK_PATH="$(find . -type f -name '*.apk' -not -path '*/intermediates/*' -not -path '*/outputs/apk/androidTest/*' -print -quit)"
-          if [[ -z "$APK_PATH" ]]; then
-            echo "No APK was produced. APK files found:"
-            find . -type f -name '*.apk' -print
+          APK_DIR="app/build/outputs/apk/debug"
+          echo "APK outputs:"
+          find "$APK_DIR" -maxdepth 1 -type f -name '*.apk' -print
+          APK="$(find "$APK_DIR" -maxdepth 1 -type f -name '*universal*debug.apk' -print -quit)"
+          if [ -z "$APK" ]; then
+            APK="$(find "$APK_DIR" -maxdepth 1 -type f -name '*debug.apk' -print -quit)"
+          fi
+          if [ -z "$APK" ]; then
+            echo "::error::No installable debug APK found"
             exit 1
           fi
-          echo "Using APK: $APK_PATH"
-          cp "$APK_PATH" PixelForgeAI.apk
-          test -s PixelForgeAI.apk
-          ls -lh PixelForgeAI.apk
+          cp "$APK" PixelForgeAI-v0.2.1.apk
+          test -s PixelForgeAI-v0.2.1.apk
+          sha256sum PixelForgeAI-v0.2.1.apk
+          ls -lh PixelForgeAI-v0.2.1.apk
 
-      - name: Upload APK artifact
+      - name: Upload APK workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PixelForge-AI-APK
-          path: PixelForgeAI.apk
+          name: PixelForgeAI-v0.2.1-APK
+          path: PixelForgeAI-v0.2.1.apk
           if-no-files-found: error
+          retention-days: 30
 
-      - name: Publish v0.2.0 GitHub Release
+      - name: Publish v0.2.1 GitHub Release
         if: github.ref == 'refs/heads/release/v0.2.0'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.2.0
+          tag_name: v0.2.1
           target_commitish: release/v0.2.0
-          name: PixelForge AI v0.2.0
+          name: PixelForge AI v0.2.1
           body: |
-            ## PixelForge AI v0.2.0
+            ## PixelForge AI v0.2.1
 
-            Updated Android debug APK built from the release/v0.2.0 branch.
+            Android APK built and verified by GitHub Actions from the release/v0.2.0 branch.
 
-            Install the attached `PixelForgeAI.apk` on an Android device. This is a debug-signed test build, not a Play Store production-signed package.
-          files: PixelForgeAI.apk
+            - Updated app version to 0.2.1.
+            - Includes the current Create Studio editor and shape styling updates.
+
+            This is a debug-signed test APK for sideloading, not a Play Store production-signed build.
+          files: PixelForgeAI-v0.2.1.apk
           fail_on_unmatched_files: true
           make_latest: true
