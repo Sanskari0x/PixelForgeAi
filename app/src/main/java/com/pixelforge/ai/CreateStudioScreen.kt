@@ -475,7 +475,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
         }
 
         Column(
-            Modifier.fillMaxWidth().heightIn(min = 0.dp, max = 190.dp).padding(horizontal = 9.dp, vertical = 4.dp)
+            Modifier.fillMaxWidth().heightIn(min = 0.dp, max = 230.dp).padding(horizontal = 9.dp, vertical = 4.dp)
                 .clip(RoundedCornerShape(20.dp)).background(Color(0xFF1C1C22.toInt()))
                 .verticalScroll(rememberScrollState()).padding(12.dp)
         ) {
