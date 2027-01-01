@@ -907,8 +907,11 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().background(StudioPanel).navigationBarsPadding().horizontalScroll(rememberScrollState()).padding(vertical = 3.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly) {
+        Row(
+            Modifier.fillMaxWidth().background(StudioPanel).navigationBarsPadding()
+                .horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             listOf("Add", "Text", "Canvas", "Grade", "Layers").forEach { name ->
                 val icon = when (name) {
                     "Add" -> Icons.Default.AddCircleOutline
@@ -917,12 +920,29 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                     "Grade" -> Icons.Default.Tune
                     else -> Icons.Default.Layers
                 }
+                val label = when (name) {
+                    "Add" -> "Elements"
+                    "Text" -> "Typography"
+                    "Canvas" -> "Page"
+                    "Grade" -> "Adjust"
+                    else -> "Layers"
+                }
+                val selected = tab == name
                 Column(
-                    Modifier.width(72.dp).clip(RoundedCornerShape(12.dp)).background(if (tab == name) Color(0xFF30313A.toInt()) else Color.Transparent).clickable { tab = if (name == "Canvas") "Canvas" else name; activeTool = null; if (name == "Canvas") showCanvasMenu = true }.padding(vertical = 7.dp, horizontal = 4.dp),
+                    Modifier.width(70.dp).clip(RoundedCornerShape(13.dp))
+                        .background(if (selected) Color(0xFF34313F.toInt()) else Color.Transparent)
+                        .clickable {
+                            tab = name
+                            activeTool = null
+                            if (name == "Canvas") showCanvasMenu = true
+                        }.padding(vertical = 8.dp, horizontal = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Icon(icon, null, tint = if (tab == name) StudioAccent else Color.LightGray)
-                    Text(name, color = if (tab == name) StudioAccent else Color.LightGray, fontSize = 10.sp)
+                    Icon(icon, null, tint = if (selected) StudioAccent else Color(0xFFB9B8C2.toInt()), modifier = Modifier.size(21.dp))
+                    Spacer(Modifier.height(3.dp))
+                    Text(label, color = if (selected) StudioAccent else Color(0xFFB9B8C2.toInt()),
+                        fontSize = 10.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1)
                 }
             }
         }
