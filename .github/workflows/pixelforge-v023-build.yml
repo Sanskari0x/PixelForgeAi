@@ -46,3 +46,5 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+# Registered build workflow for the v0.2.3 development branch.
