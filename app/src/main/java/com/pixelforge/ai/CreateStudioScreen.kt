@@ -164,12 +164,12 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
             selectedId = next.firstOrNull()?.id ?: -1
         }
     }
-    var canvasPreset by remember { mutableStateOf("Portrait 4:5") }
+    var canvasPreset by remember { mutableStateOf(prefs.getString("canvasPreset", "Portrait 4:5") ?: "Portrait 4:5") }
     var showCanvasMenu by remember { mutableStateOf(false) }
     val canvasRatio = when (canvasPreset) { "Square 1:1" -> 1f; "Story 9:16" -> 9f / 16f; "Landscape 16:9" -> 16f / 9f; "A4 Print" -> 0.707f; else -> 4f / 5f }
     var background by remember { mutableStateOf(Color(prefs.getLong("background", 0xFF20232B).toInt())) }
     var gradient by remember { mutableStateOf(prefs.getBoolean("gradient", false)) }
-    var gradientMode by remember { mutableStateOf("Linear") }
+    var gradientMode by remember { mutableStateOf(prefs.getString("gradientMode", "Linear") ?: "Linear") }
     var gradientText by remember { mutableStateOf(false) }
     var pickedColor by remember { mutableStateOf(StudioAccent) }
     var gradientStart by remember { mutableStateOf(Color(prefs.getLong("gradientStart", 0xFFB7A2FF).toInt())) }
@@ -254,7 +254,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
     }
 
     // Keep the current design in a small local draft cache. It is restored when the editor is reopened.
-    LaunchedEffect(layers.toList(), background, gradient) {
+    LaunchedEffect(layers.toList(), background, gradient, gradientStart, gradientEnd, gradientMode, canvasPreset) {
         val array = JSONArray()
         layers.forEach { layer ->
             array.put(JSONObject().apply {
@@ -275,7 +275,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
             })
         }
         prefs.edit().putString("draft", array.toString())
-            .putLong("background", background.toArgb().toLong()).putLong("gradientStart", gradientStart.toArgb().toLong()).putLong("gradientEnd", gradientEnd.toArgb().toLong()).putBoolean("gradient", gradient).apply()
+            .putLong("background", background.toArgb().toLong()).putLong("gradientStart", gradientStart.toArgb().toLong()).putLong("gradientEnd", gradientEnd.toArgb().toLong()).putBoolean("gradient", gradient).putString("gradientMode", gradientMode).putString("canvasPreset", canvasPreset).apply()
     }
 
     Column(modifier.fillMaxSize().background(StudioInk)) {
@@ -340,7 +340,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                                     var snappedX = false
                                     var snappedY = false
                                     detectDragGestures(
-                                        onDragStart = { selectedId = layer.id },
+                                        onDragStart = { saveHistory(); selectedId = layer.id },
                                         onDrag = { change, drag ->
                                             change.consume()
                                             val (snapX, snapY) = moveLayerBy(
