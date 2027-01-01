@@ -80,7 +80,15 @@ private data class StudioLayer(
     val align: String = "Center",
     val textGradient: Boolean = false,
     val curveMode: String = "None",
-    val curveAmount: Float = 0f
+    val curveAmount: Float = 0f,
+    val imageOpacity: Float = 1f,
+    val imageBrightness: Float = 1f,
+    val imageContrast: Float = 1f,
+    val imageSaturation: Float = 1f,
+    val imageFilter: String = "Original",
+    val imageCrop: String = "Fit",
+    val imageMask: String = "None",
+    val imageCropZoom: Float = 1f
 )
 
 @Composable
@@ -112,7 +120,11 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                     textEffect = o.optString("textEffect", "None"), effectStrength = o.optDouble("effectStrength", 3.0).toFloat(),
                     line = o.optDouble("line", 1.15).toFloat(),
                     align = o.optString("align", "Center"), textGradient = o.optBoolean("textGradient", false),
-                    curveMode = o.optString("curveMode", "None"), curveAmount = o.optDouble("curveAmount").toFloat()
+                    curveMode = o.optString("curveMode", "None"), curveAmount = o.optDouble("curveAmount").toFloat(),
+                    imageOpacity = o.optDouble("imageOpacity", 1.0).toFloat(), imageBrightness = o.optDouble("imageBrightness", 1.0).toFloat(),
+                    imageContrast = o.optDouble("imageContrast", 1.0).toFloat(), imageSaturation = o.optDouble("imageSaturation", 1.0).toFloat(),
+                    imageFilter = o.optString("imageFilter", "Original"), imageCrop = o.optString("imageCrop", "Fit"),
+                    imageMask = o.optString("imageMask", "None"), imageCropZoom = o.optDouble("imageCropZoom", 1.0).toFloat()
                 )
             }
         }.getOrDefault(emptyList())
@@ -249,6 +261,9 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                 put("textEffect", layer.textEffect); put("effectStrength", layer.effectStrength.toDouble())
                 put("line", layer.line.toDouble()); put("align", layer.align); put("textGradient", layer.textGradient)
                 put("curveMode", layer.curveMode); put("curveAmount", layer.curveAmount.toDouble())
+                put("imageOpacity", layer.imageOpacity.toDouble()); put("imageBrightness", layer.imageBrightness.toDouble())
+                put("imageContrast", layer.imageContrast.toDouble()); put("imageSaturation", layer.imageSaturation.toDouble())
+                put("imageFilter", layer.imageFilter); put("imageCrop", layer.imageCrop); put("imageMask", layer.imageMask); put("imageCropZoom", layer.imageCropZoom.toDouble())
             })
         }
         prefs.edit().putString("draft", array.toString())
@@ -417,7 +432,7 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                                         }
                                     ).background(layer.color)
                                 )
-                                "Image" -> StudioImage(layer.uri)
+                                "Image" -> StudioImage(layer.uri, layer.imageOpacity, layer.imageBrightness, layer.imageContrast, layer.imageSaturation, layer.imageFilter, layer.imageCrop, layer.imageMask, layer.imageCropZoom)
                             }
                         }
                     }
@@ -581,7 +596,12 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                     if (active != null && active.kind == "Image") {
                         Text("IMAGE TOOLS", color = Color.Gray, fontSize = 10.sp)
                         when (activeTool) {
-                            "Adjust" -> Text("Adjustments are not connected to the poster image renderer yet.", color = Color.LightGray, fontSize = 12.sp)
+                            "Adjust" -> {
+                                EditSlider("Brightness", active.imageBrightness, 0f..2f) { v -> updateLayer(active.id) { it.copy(imageBrightness = v) } }
+                                EditSlider("Contrast", active.imageContrast, 0f..2f) { v -> updateLayer(active.id) { it.copy(imageContrast = v) } }
+                                EditSlider("Saturation", active.imageSaturation, 0f..2f) { v -> updateLayer(active.id) { it.copy(imageSaturation = v) } }
+                                OutlinedButton(onClick = { updateLayer(active.id) { it.copy(imageBrightness = 1f, imageContrast = 1f, imageSaturation = 1f) } }) { Text("Reset adjustments") }
+                            }
                             "AI Cutout" -> {
                                 Text(fontDownloadStatus.ifBlank { "Create a transparent subject cutout." }, color = Color.LightGray, fontSize = 12.sp)
                                 Button(onClick = {
@@ -605,10 +625,18 @@ fun CreateStudioScreen(modifier: Modifier = Modifier, onBack: () -> Unit, initia
                                     }
                                 }) { Text("Run AI Cutout") }
                             }
-                            "Masking" -> Text("Masking controls are not connected to poster image layers yet.", color = Color.LightGray, fontSize = 12.sp)
-                            "Filters" -> Text("Filter presets are not connected to poster image layers yet.", color = Color.LightGray, fontSize = 12.sp)
-                            "Crop" -> Text("Crop controls are not connected to poster image layers yet.", color = Color.LightGray, fontSize = 12.sp)
-                            "Opacity" -> Text("Opacity control is not connected to poster image layers yet.", color = Color.LightGray, fontSize = 12.sp)
+                            "Masking" -> {
+                                Text("Quick image masks", color = Color.LightGray, fontSize = 12.sp)
+                                listOf("None", "Circle", "Rounded", "Oval").forEach { preset -> FilterChip(selected = active.imageMask == preset, onClick = { updateLayer(active.id) { it.copy(imageMask = preset) } }, label = { Text(preset) }) }
+                                Text("These masks clip the selected image layer. Brush masking is not available in this poster editor.", color = Color.Gray, fontSize = 10.sp)
+                            }
+                            "Filters" -> listOf("Original", "B&W", "Sepia", "Warm", "Cool", "Vintage").forEach { preset -> FilterChip(selected = active.imageFilter == preset, onClick = { updateLayer(active.id) { it.copy(imageFilter = preset) } }, label = { Text(preset) }) }
+                            "Crop" -> {
+                                listOf("Fit", "Square", "Portrait", "Landscape").forEach { preset -> FilterChip(selected = active.imageCrop == preset, onClick = { updateLayer(active.id) { it.copy(imageCrop = preset) } }, label = { Text(preset) }) }
+                                EditSlider("Crop zoom", active.imageCropZoom, 1f..3f) { v -> updateLayer(active.id) { it.copy(imageCropZoom = v) } }
+                                OutlinedButton(onClick = { updateLayer(active.id) { it.copy(imageCrop = "Fit", imageCropZoom = 1f) } }) { Text("Reset crop") }
+                            }
+                            "Opacity" -> EditSlider("Layer opacity", active.imageOpacity, 0f..1f) { v -> updateLayer(active.id) { it.copy(imageOpacity = v) } }
                             else -> Text("Choose an image tool from the tool strip.", color = Color.LightGray, fontSize = 12.sp)
                         }
                     } else {
@@ -864,7 +892,7 @@ private fun EditSlider(label: String, value: Float, range: ClosedFloatingPointRa
 }
 
 @Composable
-private fun StudioImage(uri: Uri?) {
+private fun StudioImage(uri: Uri?, opacity: Float = 1f, brightness: Float = 1f, contrast: Float = 1f, saturation: Float = 1f, filter: String = "Original", crop: String = "Fit", mask: String = "None", zoom: Float = 1f) {
     val context = LocalContext.current
     var bitmap by remember(uri) { mutableStateOf<android.graphics.Bitmap?>(null) }
     LaunchedEffect(uri) {
@@ -872,7 +900,23 @@ private fun StudioImage(uri: Uri?) {
             runCatching { context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } }.getOrNull()
         }
     }
-    if (bitmap != null) Image(bitmap!!.asImageBitmap(), "Image layer", Modifier.width(180.dp).heightIn(max = 220.dp), contentScale = ContentScale.Fit)
+    val matrix = remember(brightness, contrast, saturation, filter) {
+        val base = when (filter) {
+            "B&W" -> floatArrayOf(.213f,.715f,.072f,0f,0f, .213f,.715f,.072f,0f,0f, .213f,.715f,.072f,0f,0f, 0f,0f,0f,1f,0f)
+            "Sepia" -> floatArrayOf(.393f,.769f,.189f,0f,0f, .349f,.686f,.168f,0f,0f, .272f,.534f,.131f,0f,0f, 0f,0f,0f,1f,0f)
+            "Warm" -> floatArrayOf(1.08f,0f,0f,0f,8f, 0f,1f,0f,0f,1f, 0f,0f,.9f,0f,-5f, 0f,0f,0f,1f,0f)
+            "Cool" -> floatArrayOf(.92f,0f,0f,0f,-4f, 0f,1f,0f,0f,1f, 0f,0f,1.1f,0f,7f, 0f,0f,0f,1f,0f)
+            "Vintage" -> floatArrayOf(.9f,.1f,0f,0f,10f, .05f,.9f,.05f,0f,4f, 0f,.1f,.8f,0f,-5f, 0f,0f,0f,1f,0f)
+            else -> floatArrayOf(1f,0f,0f,0f,0f, 0f,1f,0f,0f,0f, 0f,0f,1f,0f,0f, 0f,0f,0f,1f,0f)
+        }
+        val k = (contrast - 1f) * 128f
+        val b = (brightness - 1f) * 255f
+        ColorMatrix(floatArrayOf(base[0]*contrast*saturation,base[1]*contrast*saturation,base[2]*contrast*saturation,0f,base[4]+b+k, base[5]*contrast*saturation,base[6]*contrast*saturation,base[7]*contrast*saturation,0f,base[9]+b+k, base[10]*contrast*saturation,base[11]*contrast*saturation,base[12]*contrast*saturation,0f,base[14]+b+k, 0f,0f,0f,1f,0f))
+    }
+    if (bitmap != null) {
+        val shape = when (mask) { "Circle" -> CircleShape; "Rounded" -> RoundedCornerShape(18.dp); "Oval" -> RoundedCornerShape(50); else -> RoundedCornerShape(0.dp) }
+        Image(bitmap!!.asImageBitmap(), "Image layer", Modifier.width(180.dp).heightIn(max = 220.dp).clip(shape).graphicsLayer { alpha = opacity.coerceIn(0f,1f); scaleX = zoom.coerceIn(1f,3f); scaleY = zoom.coerceIn(1f,3f) }, contentScale = if (crop == "Fit") ContentScale.Fit else ContentScale.Crop, colorFilter = ColorFilter.colorMatrix(matrix))
+    }
 }
 
 
