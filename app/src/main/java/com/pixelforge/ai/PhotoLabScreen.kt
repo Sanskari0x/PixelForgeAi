@@ -407,7 +407,7 @@ fun PhotoLabScreen(
         if (currentBitmap != null) {
             Column(Modifier.fillMaxWidth().background(PhotoPanel).padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Column(
-                    Modifier.fillMaxWidth().heightIn(min = 0.dp, max = 184.dp)
+                    Modifier.fillMaxWidth().heightIn(min = 0.dp, max = 224.dp)
                         .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                         .background(PhotoInk).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
@@ -560,7 +560,7 @@ fun PhotoLabScreen(
             ) {
                 listOf("Looks", "Light", "Color", "Curve", "Detail", "Masking", "Crop").forEach { name ->
                     Column(
-                        Modifier.width(57.dp).clip(RoundedCornerShape(12.dp))
+                        Modifier.width(62.dp).clip(RoundedCornerShape(12.dp))
                             .background(if (activeTab == name) Color(0xFF302B3C) else Color.Transparent)
                             .clickable { activeTab = name }.padding(vertical = 7.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
@@ -569,9 +569,11 @@ fun PhotoLabScreen(
                             "Looks" -> Icons.Default.AutoAwesome
                             "Light" -> Icons.Default.Brightness6
                             "Color" -> Icons.Default.Palette
+                            "Curve" -> Icons.Default.ShowChart
                             "Detail" -> Icons.Default.Details
                             "Masking" -> Icons.Default.Layers
-                            else -> Icons.Default.Crop
+                            "Crop" -> Icons.Default.Crop
+                            else -> Icons.Default.Tune
                         }, null, tint = if (activeTab == name) PhotoAccent else PhotoMuted)
                         Text(name, color = if (activeTab == name) PhotoAccent else PhotoMuted, fontSize = 9.sp)
                     }
