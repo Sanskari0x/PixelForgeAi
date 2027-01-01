@@ -2,6 +2,8 @@ package com.pixelforge.ai
 
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
+import android.content.ContentValues
+import android.provider.MediaStore
 import android.net.Uri
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
@@ -128,6 +130,60 @@ fun PhotoLabScreen(
     }
     var status by remember { mutableStateOf("Choose a photo to begin") }
 
+    fun exportEditedPhoto() {
+        val view = gpuView
+        val renderer = gpuRenderer
+        if (currentBitmap == null || view == null || renderer == null) {
+            status = "Photo preview is not ready yet"
+            return
+        }
+        if (loading) return
+        loading = true
+        status = "Rendering edited photo…"
+        renderer.requestCapture { frame ->
+            Handler(Looper.getMainLooper()).post {
+                scope.launch {
+                    val saved = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val bitmap = frame ?: error("GPU capture failed")
+                            val name = "PixelForge_${System.currentTimeMillis()}.jpg"
+                            val values = ContentValues().apply {
+                                put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/PixelForge AI")
+                                put(MediaStore.Images.Media.IS_PENDING, 1)
+                            }
+                            val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                                ?: error("Could not create output file")
+                            try {
+                                val wrote = context.contentResolver.openOutputStream(uri)?.use {
+                                    bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it)
+                                } ?: false
+                                if (!wrote) error("Could not write edited photo")
+                                context.contentResolver.update(uri, ContentValues().apply {
+                                    put(MediaStore.Images.Media.IS_PENDING, 0)
+                                }, null, null)
+                                uri
+                            } catch (error: Throwable) {
+                                context.contentResolver.delete(uri, null, null)
+                                throw error
+                            } finally {
+                                bitmap.recycle()
+                            }
+                        }
+                    }
+                    loading = false
+                    saved.onSuccess {
+                        status = "Edited photo saved to Pictures/PixelForge AI"
+                    }.onFailure { error ->
+                        status = "Export failed: ${error.message ?: "unknown error"}"
+                    }
+                }
+            }
+        }
+        view.requestRender()
+    }
+
     fun decodePhoto(uri: Uri) {
         scope.launch {
             loading = true
@@ -179,11 +235,11 @@ fun PhotoLabScreen(
                 Text("+ Poster", color = PhotoAccent, maxLines = 1)
             }
             Button(
-                onClick = { status = "Export is available from the photo export workflow" },
-                enabled = currentBitmap != null,
+                onClick = { exportEditedPhoto() },
+                enabled = currentBitmap != null && !loading,
                 colors = ButtonDefaults.buttonColors(containerColor = PhotoAccent, contentColor = Color(0xFF17151F)),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp)
-            ) { Text("Export", fontWeight = FontWeight.Bold) }
+            ) { Text(if (loading) "Saving…" else "Export", fontWeight = FontWeight.Bold) }
             IconButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
                 Icon(Icons.Default.AddPhotoAlternate, "Add photo", tint = PhotoAccent)
             }
